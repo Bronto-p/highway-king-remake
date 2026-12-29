@@ -70,7 +70,9 @@ export class World {
   readonly scene = new T.Scene()
   readonly camera = new T.PerspectiveCamera(55, 1, 0.056, 940)
   readonly renderer: T.WebGLRenderer
-  readonly car: PlayerCar
+  car: PlayerCar
+  private readonly fleet = new Map<string, PlayerCar>()
+  private readonly reflection = reflections()
   private readonly traffic: TrafficView
   private readonly road: Scenery
   private readonly air: Atmosphere
@@ -119,7 +121,8 @@ export class World {
     performance.mark("tidal-sky")
     this.road = new Scenery(this.scene)
     performance.mark("tidal-road")
-    this.car = new PlayerCar(this.scene, reflections())
+    this.car = new PlayerCar(this.scene, this.reflection, d.config.car.id)
+    this.fleet.set(this.car.id, this.car)
     this.traffic = new TrafficView(this.scene)
     this.homeDrive = new Drive({ ...d.config, traffic: 0 })
     this.homeDrive.s = 374
@@ -156,6 +159,7 @@ export class World {
     this.kick = power
   }
   quality(auto: boolean) {
+    if (this.allowScaling === auto) return
     this.allowScaling = auto
     this.resize()
   }
@@ -170,7 +174,14 @@ export class World {
       this.slow = this.fast = 0
     }
   }
-  render(drive: Drive, mode: CameraMode, dt: number, braking: boolean, touchWheel = true) {
+  render(
+    drive: Drive,
+    mode: CameraMode,
+    dt: number,
+    braking: boolean,
+    touchWheel = true,
+    showroom = false,
+  ) {
     const home = mode === "garage",
       inside = mode === "cabin"
     const d = home ? this.homeDrive : drive
@@ -178,7 +189,13 @@ export class World {
       narrow = clamp((1.2 - this.aspect) / 0.78)
     this.clock += dt
     if (drive.config.rain !== this.rain) this.setWeather(drive.config.rain)
-    this.road.update(d.s)
+    this.road.update(d.s, !home && drive.config.mode === "cruise")
+    if (this.car.id !== drive.config.car.id) {
+      this.car.root.visible = this.car.shadow.visible = false
+      const id = drive.config.car.id
+      this.car = this.fleet.get(id) ?? new PlayerCar(this.scene, this.reflection, id)
+      this.fleet.set(id, this.car)
+    }
     this.car.paint(drive.config.car.color, this.rain)
     this.car.update(d, dt, braking, home)
     this.car.root.visible = this.car.shadow.visible = !inside
@@ -189,18 +206,22 @@ export class World {
       x = roadX(d.s)
     if (home) {
       const a = -0.42 + Math.sin(this.clock * 0.16) * 0.08 + heading
-      const radius = 7.95 - narrow * 0.49
+      const radius = 7.95 - narrow * 0.49 + (showroom ? 0.36 : 0)
       cam.position.set(
         x + Math.sin(a) * radius,
         ground + 1.65 + 0.08 * Math.cos(this.clock * 0.4),
         -d.s + Math.cos(a) * radius,
       )
-      const fovX = (2 * Math.atan(3.1 / radius) * 180) / Math.PI
+      const fovX = (2 * Math.atan((showroom ? 3.64 : 3.1) / radius) * 180) / Math.PI
       cam.fov = Math.max(
         35,
         (2 * Math.atan(Math.tan((fovX * Math.PI) / 360) / this.aspect) * 180) / Math.PI,
       )
-      this.aim.set(x - 0.36 + narrow * 0.36, ground + 0.51 - narrow * 0.28, -d.s - 0.05)
+      this.aim.set(
+        x - (showroom ? 0 : 0.36) * (1 - narrow),
+        ground + (showroom ? 0.69 : 0.51) - narrow * 0.28,
+        -d.s - 0.05,
+      )
     } else {
       if (this.lastMode !== mode) this.eyeX = d.x
       this.eyeX = damp(this.eyeX, d.x, inside ? 30 : 9, dt)
@@ -209,7 +230,7 @@ export class World {
       const reach = inside ? 0.0 : 7.66 + narrow * 1.16
       const target = inside ? 24 : 13.4
       const speed = clamp(d.speed / 60)
-      const lift = inside ? 1.28 : 2.65 + narrow * 0.63
+      const lift = (inside ? 1.28 : 2.65 + narrow * 0.63) + (this.car.id === "haul" ? 0.32 : 0)
       const bob = inside ? 0.007 * Math.sin(d.s * 1.7) * speed : 0.018 * Math.sin(d.s * 0.42) * speed
       cam.position.set(
         x + this.eyeX + Math.sin(heading) * reach + shake,
@@ -226,6 +247,16 @@ export class World {
       cam.fov = this.lastMode === mode ? damp(cam.fov, goal, 7, dt) : goal
     }
     this.lastMode = mode
+    if (showroom)
+      cam.setViewOffset(
+        this.w,
+        this.h,
+        this.w * (0.03 + narrow * 0.02),
+        this.h * (this.h <= 510 ? 0.128 : 0.105),
+        this.w,
+        this.h,
+      )
+    else if (cam.view?.enabled) cam.clearViewOffset()
     cam.updateProjectionMatrix()
     cam.lookAt(this.aim)
     if (!home) cam.rotateZ(-d.steer * 0.012 * clamp(d.speed / 30))
