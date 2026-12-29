@@ -219,7 +219,7 @@ function distantHills(scene: T.Scene) {
       last = next
     }
   }
-  b.add(scene, basic())
+  return b.add(scene, basic())
 }
 
 export class Scenery {
@@ -241,8 +241,10 @@ export class Scenery {
   private readonly chunks = new Map<number, T.Group>()
   private readonly signs = new Map<number, T.MeshBasicMaterial>()
   private current = -999
+  private cruising = false
+  private readonly hills: T.Mesh
   constructor(private scene: T.Scene) {
-    distantHills(scene)
+    this.hills = distantHills(scene)
   }
   weather(wet: boolean) {
     this.asphalt.color.setHex(wet ? 0x91a5b8 : 0xe9e9ed)
@@ -250,12 +252,25 @@ export class Scenery {
     this.asphalt.shininess = wet ? 42 : 10
     this.shadow.opacity = wet ? 0.13 : 0.29
   }
-  update(s: number) {
+  update(s: number, cruise: boolean) {
     const index = Math.floor(s / sectorSize)
-    if (index === this.current) return
+    this.hills.position.z = -s
+    if (index === this.current && this.cruising === cruise) return
     this.current = index
-    for (const [i, part] of this.chunks) part.visible = i >= index - 2 && i <= index + 4
-    for (let i = Math.max(index - 2, -2); i <= Math.min(index + 4, 20); i++) {
+    for (const [i, part] of this.chunks) {
+      // Keep only nearby sectors, including a buffer on both sides of the camera.
+      if (i < index - 3 || i > index + 5 || this.cruising !== cruise) {
+        part.traverse((node) => {
+          if (node instanceof T.Mesh) node.geometry.dispose()
+        })
+        this.scene.remove(part)
+        this.chunks.delete(i)
+      } else {
+        part.visible = i >= index - 2 && i <= index + 4
+      }
+    }
+    this.cruising = cruise
+    for (let i = Math.max(index - 2, -2); i <= index + 4; i++) {
       if (!this.chunks.has(i)) {
         const part = this.build(i * sectorSize)
         this.scene.add(part)
@@ -270,15 +285,17 @@ export class Scenery {
       walls = new MeshBatch(),
       shade = new MeshBatch()
     const rand = rng(2014 + start * 177),
-      end = start + sectorSize
+      end = start + sectorSize,
+      base = Math.max(0, Math.floor(start / DISTANCE) * DISTANCE)
     for (let s = start; s < end; s += 5) pavement(a, b, shade, s)
     for (let s = start; s < end; s += 20) {
       const cx = roadX(s),
         y = roadY(s)
-      const port = s >= 800 && s < 1160,
-        city = s >= 1160 || s < 320
+      const local = s - base,
+        port = local >= 800 && local < 1160,
+        city = local >= 1160 || local < 320
       if (city) {
-        const side = s < 320 ? -1 : 1
+        const side = local < 320 ? -1 : 1
         b.box(cx + side * 35, y - 6, -s, 43, 11, 20.6, 0xb2c4bf)
         const w = 13 + rand() * 16,
           h = 21 + rand() ** 2 * 61
@@ -302,15 +319,15 @@ export class Scenery {
         if (s % 60 === 0) crane(b, cx - 40, -s, 1)
       }
       for (const side of [-1, 1]) {
-        const offset = (s > 350 && s < 810 ? 136 : 98) + rand() * 36
-        const h = 14 + rand() ** 1.7 * (s > 350 && s < 800 ? 54 : 86)
+        const offset = (local > 350 && local < 810 ? 136 : 98) + rand() * 36
+        const h = 14 + rand() ** 1.7 * (local > 350 && local < 800 ? 54 : 86)
         const lot = cx + offset * side
         b.box(cx + side * 134, -8, -s, 104, 5, 26, 0x7e999c)
         b.box(cx + side * 134, -5.5, -s, 104, 0.55, 26, 0x68a782)
-        if (rand() > 0.23 && !(side === 1 && s > 120 && s < 300))
+        if (rand() > 0.23 && !(side === 1 && local > 120 && local < 300))
           tower(walls, b, lot, -s, 10 + rand() * 14, h, 10 + rand() * 8, rand)
       }
-      if (s % 100 === 0 && s < 1200) {
+      if (s % 100 === 0 && local < 1200) {
         const x = cx + 46,
           h = -7
         b.box(x, h, -s, 9, 2, 28, 0x234055)
@@ -320,7 +337,8 @@ export class Scenery {
         for (let j = 0; j < 3; j++) b.box(x, h + 2.8, -s - j * 5, 6, 3, 4.7, [red, 0xe0aa54, 0x5b899a][j])
       }
     }
-    for (const s of [447, 635, 1300]) {
+    for (const at of [447, 635, 1300]) {
+      const s = base + at
       if (s < start || s >= end) continue
       bridge(b, s)
       for (let j = -2; j <= 2; j++) {
@@ -334,8 +352,10 @@ export class Scenery {
         )
       }
     }
-    for (const r of RAMPS) if (r.s >= start && r.s < end) jump(b, r.s, r.lane)
-    for (const [s, name, mark] of signs)
+    for (const r of RAMPS) if (r.s + base >= start && r.s + base < end) jump(b, r.s + base, r.lane)
+    for (const [at, name, mark] of signs) {
+      if (this.cruising && at >= 1410) continue
+      const s = at === DISTANCE ? DISTANCE : base + at
       if (s >= start && s < end) {
         const x = roadX(s),
           y = roadY(s)
@@ -346,9 +366,9 @@ export class Scenery {
         }
         b.box(x, y + 6.95, -s, 16.5, 0.3, 0.5, steel)
         b.box(x, y + 6.2, -s, 9.7, 2.6, 0.42, steel)
-        if (!this.signs.has(s))
-          this.signs.set(s, new T.MeshBasicMaterial({ map: roadSign(name, mark, finish) }))
-        const sign = new T.Mesh(new T.PlaneGeometry(9.6, 2.44), this.signs.get(s)!)
+        if (!this.signs.has(at))
+          this.signs.set(at, new T.MeshBasicMaterial({ map: roadSign(name, mark, finish) }))
+        const sign = new T.Mesh(new T.PlaneGeometry(9.6, 2.44), this.signs.get(at)!)
         sign.position.set(x, y + 6.2, -s + 0.25)
         group.add(sign)
         if (finish)
@@ -365,6 +385,7 @@ export class Scenery {
               )
             }
       }
+    }
     // Chevron boards repeat only where the sight line actually bends.
     for (let s = start; s < end; s += 12) {
       const turn = yaw(s + 40) - yaw(s - 10)

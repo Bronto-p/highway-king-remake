@@ -1,4 +1,5 @@
 import * as T from "three"
+import { utility, wing } from "./bodies"
 import { basic, canvasMap, MeshBatch, shade, softSpot, type P } from "./mesh"
 import type { Drive, Traffic } from "../game/drive"
 import { clamp, grade, roadX, roadY, yaw } from "../game/road"
@@ -368,13 +369,22 @@ export class PlayerCar {
   private readonly glass: T.ShaderMaterial
   private readonly taillight = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
   private spin = 0
-  constructor(scene: T.Scene, environment: T.Texture) {
+  constructor(
+    scene: T.Scene,
+    environment: T.Texture,
+    readonly id: string,
+  ) {
+    const truck = id === "haul",
+      rally = id === "rally",
+      jet = id === "jet"
     const body = new MeshBatch(),
       trim = new MeshBatch(),
       windows = new MeshBatch(),
       lights = new MeshBatch(),
       rear = new MeshBatch()
-    shell(body, trim, windows, lights, rear)
+    if (truck || rally) utility(body, trim, windows, lights, rear, truck)
+    else if (jet) wing(body, trim, windows, lights, rear)
+    else shell(body, trim, windows, lights, rear)
     this.finish = coating(environment, false)
     this.glass = coating(environment, true)
     const metal = new T.MeshPhongMaterial({
@@ -395,20 +405,26 @@ export class PlayerCar {
       polygonOffset: true,
       polygonOffsetFactor: -1,
     })
-    for (const side of [-1, 1]) {
-      const graphic = new T.Mesh(new T.PlaneGeometry(1.425, 0.504), livery)
-      graphic.rotation.y = side * (Math.PI / 2 - 0.012)
-      graphic.position.set(side * 0.999, 0.518, 0.01)
-      this.model.add(graphic)
-    }
-    panel(this.model, plate(), 0.593, 0.166, [0, 0.477, 2.303])
+    if (id === "aurora")
+      for (const side of [-1, 1]) {
+        const graphic = new T.Mesh(new T.PlaneGeometry(1.425, 0.504), livery)
+        graphic.rotation.y = side * (Math.PI / 2 - 0.012)
+        graphic.position.set(side * 0.999, 0.518, 0.01)
+        this.model.add(graphic)
+      }
+    panel(this.model, plate(), jet ? 0.531 : 0.593, 0.166, [
+      0,
+      truck ? 0.539 : rally ? 0.61 : 0.477,
+      truck ? 2.307 : rally ? 2.03 : 2.307,
+    ])
     this.root.add(this.model)
     const geo = wheel(),
       spot = softSpot()
     for (let side of [-1, 1]) {
       for (let z of [-1.335, 1.33]) {
         const m = new T.Mesh(geo, metal)
-        m.position.set(side * 0.919, 0.366, z)
+        m.position.set(side * (truck ? 0.965 : rally ? 0.896 : 0.919), truck ? 0.427 : 0.366, z)
+        if (truck) m.scale.setScalar(1.16)
         m.rotation.order = "YXZ"
         this.tires.push(m)
         this.root.add(m)
@@ -421,8 +437,8 @@ export class PlayerCar {
         this.model.add(m)
         return m
       }
-      this.glows.push(flare(0xff3111, 2.33, 0.729))
-      this.fire.push(flare(0x40eaff, 2.44, 0.241))
+      this.glows.push(flare(0xff3111, rally ? 2.08 : 2.33, truck ? 0.962 : rally ? 0.823 : 0.729))
+      this.fire.push(flare(0x40eaff, rally ? 2.144 : 2.44, jet ? 0.455 : 0.241))
     }
     this.root.traverse((m) => {
       if (m instanceof T.Mesh && m.material !== livery) m.castShadow = true
@@ -445,7 +461,7 @@ export class PlayerCar {
       0,
       "YXZ",
     )
-    this.model.rotation.z = d.steer * clamp(d.speed / 20) * 0.042
+    this.model.rotation.z = d.steer * clamp(d.speed / 20) * (d.flying ? 0.24 : 0.042)
     this.model.rotation.x = brake && d.speed > 2 ? -0.029 : d.throttle * 0.007
     this.model.position.y = Math.sin(d.s * 1.4) * clamp(d.speed / 30) * 0.006
     this.shadow.position.set(this.root.position.x, ground + 0.077, -d.s)
@@ -454,6 +470,7 @@ export class PlayerCar {
     this.spin = (this.spin - (d.speed * dt) / 0.36) % (2 * Math.PI)
     this.tires.forEach((m, i) => {
       m.rotation.x = this.spin
+      if (this.id === "jet") m.position.y = 0.366 + clamp(d.y / 3) * 0.198
       if (i % 2 === 0) m.rotation.y = display ? 0.19 : -d.steer * 0.39
     })
     this.taillight.color.setScalar(brake ? 2.8 : 1.25)
