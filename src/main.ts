@@ -52,7 +52,12 @@ let d = setup(),
 performance.mark("tidal-init")
 const world = new World(canvas, d)
 performance.mark("tidal-world")
-const controls = new Controller(root, () => screen === "drive", action)
+const controls = new Controller(
+  root,
+  () => screen === "drive",
+  action,
+  () => prefs().latch,
+)
 let clock = performance.now(),
   debt = 0,
   messageTime = 0,
@@ -64,7 +69,9 @@ let labels: Record<string, HTMLElement> = {}
 let submitBusy = false
 const bridge = new ToyBridge(profile, {
   save: (status) => {
+    controls.reconcile()
     if (status !== "syncing") {
+      motor.music = prefs().music
       motor.enabled = prefs().audio
       world.quality(prefs().auto)
       if (screen === "home") show("home")
@@ -199,6 +206,7 @@ function show(next: Screen) {
   }
   controls.clear()
   motor.stop()
+  fpsFrames = fpsTime = 0
   screen = next
   debt = 0
   clock = performance.now()
@@ -245,6 +253,7 @@ function show(next: Screen) {
         "goal",
         "radio",
         "net-state",
+        "fps",
       ])
         labels[id] = document.getElementById(id)!
       labels.wheel = root.querySelector<HTMLElement>("[data-control=wheel] svg")!
@@ -280,7 +289,9 @@ async function ranks(refresh: boolean) {
       list.append(line)
     }
   } catch {
-    list.textContent = bridge.canRank ? "读取失败，稍后再试" : "在 B 站 Toy 中查看平台排行"
+    list.textContent = bridge.canRank
+      ? (bridge.preview ? "预览 · " : "榜单 · ") + (bridge.rankStatus || "读取失败，稍后再试")
+      : "在 B 站 Toy 中查看平台排行"
   } finally {
     delete list.dataset.busy
   }
@@ -327,6 +338,14 @@ function action(key: string) {
   const save = () => {
     profile.saveChoices()
     if (screen !== "settings" && screen !== "drive") void bridge.flush()
+  }
+  if (key.startsWith("tab-")) {
+    for (const b of root.querySelectorAll<HTMLElement>(".tabs button"))
+      b.setAttribute("aria-pressed", String(b.dataset.action === key))
+    for (const group of root.querySelectorAll<HTMLElement>("[data-tab]"))
+      group.hidden = group.dataset.tab !== key.slice(4)
+    renderPlatform()
+    return
   }
   if (key.startsWith("mode-")) {
     const chosen = modes.find((m) => m.id === key.slice(5))
@@ -447,6 +466,31 @@ function action(key: string) {
       d.endCruise()
       drainEvents()
       break
+    case "recover":
+      d.resetPosition()
+      show("drive")
+      break
+    case "latch":
+      prefs().latch = !prefs().latch
+      save()
+      show(screen)
+      break
+    case "lefty":
+      prefs().lefty = !prefs().lefty
+      save()
+      show(screen)
+      break
+    case "fps":
+      prefs().fps = !prefs().fps
+      save()
+      show(screen)
+      break
+    case "music":
+      prefs().music = motor.music = !prefs().music
+      if (motor.music) motor.unlock()
+      save()
+      show(screen)
+      break
     case "wheel":
       prefs().wheel = !prefs().wheel
       save()
@@ -495,6 +539,7 @@ const say = (str: string) => {
 }
 function handle(event: DriveEvent) {
   motor.fx(event)
+  if (event === "impact" || event === "smash") world.burst(d)
   if (event === "impact") {
     world.impact(0.116)
     fx.classList.remove("hit")
@@ -584,7 +629,10 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("resize", () => {
   controls.clear()
   world.resize()
+  renderPlatform()
 })
+let fpsFrames = 0,
+  fpsTime = 0
 let hudAt = 0
 function frame(now: number) {
   requestAnimationFrame(frame)
@@ -605,6 +653,15 @@ function frame(now: number) {
     if (!driving) d.events.length = 0
   }
   if (driving) {
+    if (prefs().fps) {
+      labels.fps.hidden = false
+      fpsFrames++
+      fpsTime += elapsed
+      if (fpsTime >= 0.75) {
+        put("fps", Math.round(fpsFrames / fpsTime) + " FPS")
+        fpsFrames = fpsTime = 0
+      }
+    } else labels.fps.hidden = true
     if (!motion) {
       debt += dt
       while (debt >= STEP) {
@@ -630,14 +687,30 @@ function frame(now: number) {
   )
 }
 function present() {
+  motor.music = prefs().music
   motor.enabled = prefs().audio
+  motor.onTrackError = () => {
+    notify("本次未能加载配乐，下次驾驶会重试")
+  }
   if (!prefs().auto) world.quality(false)
   show("home")
   world.render(d, "garage", 0, false)
   performance.mark("tidal-drawn")
   requestAnimationFrame(() => performance.mark("tidal-ready"))
   requestAnimationFrame(frame)
+  // The publishing emulator places its own phone toolbar above a second frame.
+  // Its Web SDK does not provide the App safe-area callback. Real SDK insets win.
+  if (bridge.preview && window.parent !== window.top) document.documentElement.classList.add("toy-emulator")
   connect(bridge)
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault()
+    interrupt()
+    notify("图形环境中断，正在恢复")
+  })
+  canvas.addEventListener("webglcontextrestored", () => {
+    world.resize()
+    notify("画面已恢复")
+  })
   net.tryResume()
 }
 present()

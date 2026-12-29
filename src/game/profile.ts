@@ -2,7 +2,17 @@ import { cars, finishes, achieved, eventFor, dayKey } from "./events"
 import type { Drive } from "./drive"
 import { clamp } from "./road"
 
-export type Prefs = { wheel: boolean; cabin: boolean; audio: boolean; auto: boolean; rain: boolean }
+export type Prefs = {
+  wheel: boolean
+  cabin: boolean
+  audio: boolean
+  auto: boolean
+  rain: boolean
+  music: boolean
+  lefty: boolean
+  fps: boolean
+  latch: boolean
+}
 export type Progress = {
   v: 1
   metres: number
@@ -25,7 +35,17 @@ export const initial = (): Progress => ({
   daily: 0,
   car: 0,
   paint: 0,
-  prefs: { wheel: true, cabin: false, audio: true, auto: true, rain: false },
+  prefs: {
+    wheel: true,
+    cabin: false,
+    audio: true,
+    auto: true,
+    rain: false,
+    music: true,
+    lefty: false,
+    fps: false,
+    latch: false,
+  },
   changed: 0,
 })
 export const scoreCap = 16_777_215

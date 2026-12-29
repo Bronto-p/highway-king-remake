@@ -616,3 +616,87 @@
     gap: 5px;
   }
 }
+.controls.lefty {
+  flex-direction: row-reverse;
+}
+.lefty .pedals {
+  flex-direction: row-reverse;
+}
+.lefty .pedals [data-control="boost"] {
+  right: auto;
+  left: clamp(68px, 11.55vmin, 99px);
+}
+#fps {
+  display: block;
+  margin-top: 3px;
+  color: var(--lime);
+  font:
+    800 12px/1.12 ui-monospace,
+    monospace;
+}
+.platform-status {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 13px 6px;
+  padding: 0 13px;
+  font-size: 14px;
+  color: #bad1df;
+}
+.platform-status dd {
+  margin: 0;
+  text-align: right;
+  color: white;
+  font-weight: 650;
+}
+[data-screen="settings"] .options {
+  margin-bottom: 0;
+}
+[data-screen="settings"] .notes {
+  margin: 11px 3px 2px;
+}
+@media (max-width: 580px) {
+  .lefty .pedals [data-control="boost"] {
+    left: calc(clamp(45px, 13.7vw, 67px) + 6px);
+  }
+}
+@media (max-height: 510px) {
+  [data-screen="settings"] .option {
+    min-height: 42px;
+    margin: 2px 0;
+  }
+  [data-screen="settings"] .options {
+    margin-top: 7px;
+  }
+  [data-screen="settings"] .platform-status {
+    font-size: 13px;
+    gap: 8px;
+  }
+  [data-screen="settings"] .notes {
+    font-size: 12px;
+  }
+  [data-screen="pause"] .options {
+    margin: 5px 0;
+  }
+  [data-screen="pause"] .option {
+    margin: 2px 0;
+  }
+}
+@media (max-width: 500px) and (min-height: 540px) {
+  html.toy-emulator {
+    --top: 85px;
+  }
+  .toy-emulator .home header {
+    top: calc(var(--top) + 12px);
+  }
+}
+@media (max-height: 435px) {
+  [data-screen="settings"] .options[data-tab="input"] .option {
+    margin: 1px 0;
+  }
+  [data-screen="settings"] .notes {
+    margin-top: 6px;
+  }
+  [data-screen="settings"] .title {
+    margin-bottom: 0;
+  }
+}

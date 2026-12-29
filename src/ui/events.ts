@@ -96,15 +96,39 @@ export function garage(p: Progress, index: number, tone: number) {
   </div>`
 }
 export function syncLabel(profile: Profile, bridge: ToyBridge) {
+  if (bridge.status === "readonly") return "平台只读 · 本机保存"
   if (bridge.status === "synced") return "已同步到云端"
   if (bridge.status === "syncing") return "正在同步"
-  if (bridge.status === "pending") return "云端未确认 · 重试"
+  if (bridge.status === "pending") return bridge.preview ? "预览读取未确认 · 重试" : "云端未确认 · 重试"
   return profile.localAvailable ? "保存在本机" : "本次会话有效"
 }
 export function platformOptions(profile: Profile, bridge: ToyBridge) {
   const state = bridge.container
+  const lines = [
+    [
+      "运行环境",
+      state ? "B 站 App" : bridge.preview ? "B 站预览" : window.top === window ? "浏览器" : "内嵌网页",
+    ],
+    ["Toy SDK", window.toy ? "已加载" : "暂未加载"],
+    [
+      "云存档读取",
+      bridge.cloudStatus ||
+        (bridge.cloudRead ? "已读取" : bridge.status === "pending" ? "未确认" : "本机模式"),
+    ],
+    ["平台排行榜", bridge.rankStatus || (bridge.rankRead ? "已读取" : bridge.canRank ? "可用" : "未连接")],
+    ["窗口", innerWidth + " × " + innerHeight + " px"],
+    [
+      "安全区",
+      state
+        ? [state.safeArea.top, state.safeArea.right, state.safeArea.bottom, state.safeArea.left]
+            .map((n) => Number(n) || 0)
+            .join(" / ") + " px"
+        : "跟随浏览器",
+    ],
+  ]
   return `<div id="platform">${bridge.canRotate ? option("orientation", "容器方向", state?.orientation === "landscape" ? "横屏" : "竖屏") : ""}
-    <button class="option sync" data-action="sync" ${bridge.status === "pending" ? "" : "disabled"}><span>进度存档</span><strong id="sync-label">${syncLabel(profile, bridge)}</strong></button></div>`
+    <button class="option sync" data-action="sync" ${bridge.status === "pending" ? "" : "disabled"}><span>进度存档</span><strong id="sync-label">${syncLabel(profile, bridge)}</strong></button>
+    <dl class="platform-status">${lines.map(([title, content]) => `<dt>${title}</dt><dd>${content}</dd>`).join("")}</dl></div>`
 }
 export function ranking(profile: Profile, board: number) {
   const tabs = modes

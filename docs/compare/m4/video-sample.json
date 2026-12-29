@@ -1,0 +1,25 @@
+{
+  "note": "Capture cadence only, not internal game FPS. Mean absolute grayscale delta threshold is 0.5/255 in a 320x120 sample of the central road band. Runs and cameras differ.",
+  "captures": [
+    {
+      "kind": "reference",
+      "duration": 10.45,
+      "frames": 309,
+      "recordedFps": 29.57,
+      "meanAbsoluteDifferenceGtHalfLevelPerSec": 25.17,
+      "staticFramesAtThreshold": 45,
+      "p50": 1.667,
+      "p95": 4.256
+    },
+    {
+      "kind": "tidal",
+      "duration": 42.02,
+      "frames": 1257,
+      "recordedFps": 29.91,
+      "meanAbsoluteDifferenceGtHalfLevelPerSec": 19.56,
+      "staticFramesAtThreshold": 434,
+      "p50": 7.149,
+      "p95": 19.357
+    }
+  ]
+}
