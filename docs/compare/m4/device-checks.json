@@ -1,0 +1,272 @@
+{
+  "method": "Separate Playwright test contexts, not a physical phone. Local ZIP served under a subdirectory. SDK fixture supplies safe-area values. Chromium dispatches two touch points through the browser Input domain. The capture stream is a second, separate measurement.",
+  "engines": [
+    {
+      "name": "chromium",
+      "version": "161.0.8219.4",
+      "portrait": {
+        "safe": [
+          6,
+          48,
+          384,
+          816
+        ],
+        "n": 6,
+        "violations": 0,
+        "overlaps": 0
+      },
+      "landscape": {
+        "safe": [
+          38,
+          14,
+          806,
+          369
+        ],
+        "n": 6,
+        "violations": 0,
+        "overlaps": 0
+      },
+      "drags": 6,
+      "multi": true,
+      "latchedBrake": true,
+      "errors": []
+    },
+    {
+      "name": "webkit",
+      "version": "27.2",
+      "portrait": {
+        "safe": [
+          6,
+          48,
+          384,
+          816
+        ],
+        "n": 6,
+        "violations": 0,
+        "overlaps": 0
+      },
+      "landscape": {
+        "safe": [
+          38,
+          14,
+          806,
+          369
+        ],
+        "n": 6,
+        "violations": 0,
+        "overlaps": 0
+      },
+      "drags": 6,
+      "multi": false,
+      "latchedBrake": true,
+      "errors": []
+    }
+  ],
+  "webgl": [
+    {
+      "gp": {
+        "cpu": {
+          "count": 395,
+          "over16": 0,
+          "p50": 0.5,
+          "p95": 0.8
+        },
+        "failed": 0,
+        "fps": 119.7,
+        "frames": 395,
+        "gpu": {
+          "count": 395,
+          "over16": 0,
+          "p50": 0.986,
+          "p95": 1.731
+        },
+        "lost": 0,
+        "size": [
+          1280,
+          720
+        ],
+        "time": 3301
+      },
+      "vid": {
+        "decoded": 211,
+        "dropped": 14,
+        "fps": 60.04,
+        "presentations": 210,
+        "s": "drive",
+        "size": [
+          1280,
+          720
+        ],
+        "time": 3516
+      },
+      "info": "朝汐湾\n1,388 m\n0:07.44\n173\nkm/h\n100%\n加速\n刹车\n油门",
+      "errors": 0
+    },
+    {
+      "gp": {
+        "cpu": {
+          "count": 395,
+          "over16": 0,
+          "p50": 0.6,
+          "p95": 0.9
+        },
+        "failed": 0,
+        "fps": 119.6,
+        "frames": 395,
+        "gpu": {
+          "count": 395,
+          "over16": 0,
+          "p50": 0.994,
+          "p95": 2.61
+        },
+        "lost": 0,
+        "size": [
+          844,
+          390
+        ],
+        "time": 3302
+      },
+      "vid": {
+        "decoded": 210,
+        "dropped": 15,
+        "fps": 60.04,
+        "presentations": 210,
+        "s": "drive",
+        "size": [
+          844,
+          390
+        ],
+        "time": 3511
+      },
+      "info": "朝汐湾\n1,389 m\n0:07.42\n173\nkm/h\n100%\n加速\n刹车\n油门",
+      "errors": 0
+    },
+    {
+      "gp": {
+        "cpu": {
+          "count": 395,
+          "over16": 0,
+          "p50": 0.5,
+          "p95": 0.7
+        },
+        "failed": 0,
+        "fps": 119.6,
+        "frames": 395,
+        "gpu": {
+          "count": 395,
+          "over16": 0,
+          "p50": 1.04,
+          "p95": 2.531
+        },
+        "lost": 0,
+        "size": [
+          390,
+          844
+        ],
+        "time": 3301
+      },
+      "vid": {
+        "decoded": 211,
+        "dropped": 14,
+        "fps": 60.06,
+        "presentations": 210,
+        "s": "drive",
+        "size": [
+          390,
+          844
+        ],
+        "time": 3512
+      },
+      "info": "朝汐湾\n1,384 m\n0:07.52\n174\nkm/h\n100%\n加速\n刹车\n油门",
+      "errors": 0
+    },
+    {
+      "gp": {
+        "cpu": {
+          "count": 395,
+          "over16": 0,
+          "p50": 0.5,
+          "p95": 0.8
+        },
+        "failed": 0,
+        "fps": 119.7,
+        "frames": 395,
+        "gpu": {
+          "count": 395,
+          "over16": 0,
+          "p50": 0.621,
+          "p95": 1.241
+        },
+        "lost": 0,
+        "size": [
+          390,
+          420
+        ],
+        "time": 3300
+      },
+      "vid": {
+        "decoded": 211,
+        "dropped": 14,
+        "fps": 60.03,
+        "presentations": 210,
+        "s": "drive",
+        "size": [
+          390,
+          420
+        ],
+        "time": 3514
+      },
+      "info": "朝汐湾\n1,388 m\n0:07.44\n173\nkm/h\n100%\n加速\n刹车\n油门",
+      "errors": 0
+    }
+  ],
+  "preliminaryGPU": {
+    "cpu": {
+      "count": 205,
+      "over16": 0,
+      "p50": 0.6,
+      "p95": 1.2
+    },
+    "failed": 0,
+    "fps": 85.4,
+    "frames": 205,
+    "gpu": {
+      "count": 205,
+      "over16": 6,
+      "p50": 0.704,
+      "p95": 9.047
+    },
+    "lost": 0,
+    "size": [
+      390,
+      420
+    ],
+    "time": 2401
+  },
+  "measurements": {
+    "referencePage": {
+      "dpr": 2,
+      "fps": 119.99,
+      "frames": 505,
+      "h": 720,
+      "long": 0,
+      "ms": 4203,
+      "p50": 8.3,
+      "p95": 10,
+      "visible": "visible",
+      "w": 1280
+    },
+    "tidalPage": {
+      "dpr": 2,
+      "fps": 120,
+      "frames": 505,
+      "h": 720,
+      "long": 0,
+      "ms": 4202,
+      "p50": 8.3,
+      "p95": 10.1,
+      "visible": "visible",
+      "w": 1280
+    }
+  }
+}

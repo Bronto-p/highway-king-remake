@@ -1,7 +1,7 @@
 import { clamp } from "./road"
 import type { Drive, DriveEvent } from "./drive"
 
-// Original effects only. The motor has two harmonics, a low-passed growl and road noise.
+// The motor has two harmonics, a low-passed growl and road noise.
 export class Motor {
   private context?: AudioContext
   private gain?: GainNode
@@ -11,8 +11,61 @@ export class Motor {
   private noise?: AudioBuffer
   private voices: OscillatorNode[] = []
   enabled = true
+  music = true
+  onTrackError?: () => void
+  private loop?: AudioBuffer
+  private loading = false
+  private failed = false
+  private song?: AudioBufferSourceNode
+  private musicGain?: GainNode
+  private playbackStart = 0
+  private position = 0
+  private wantsTrack = false
+  private async track(play: boolean) {
+    const c = this.context
+    if (!c) return
+    this.wantsTrack = play && this.music && !this.failed
+    if (!this.wantsTrack) {
+      if (this.song) {
+        this.position = (c.currentTime - this.playbackStart) % this.loop!.duration
+        this.musicGain?.gain.setTargetAtTime(0, c.currentTime, 0.01)
+        this.song.stop(c.currentTime + 0.05)
+        this.song = undefined
+      }
+      return
+    }
+    if (this.song || this.loading) return
+    if (!this.loop) {
+      this.loading = true
+      try {
+        const response = await fetch("./audio/tidal-drive.mp3")
+        if (!response.ok) throw Error("Audio unavailable")
+        this.loop = await c.decodeAudioData(await response.arrayBuffer())
+      } catch {
+        // Stay playable if a host blocks media. Do not issue a request on every frame.
+        if (this.wantsTrack) {
+          this.failed = true
+          this.wantsTrack = false
+          this.onTrackError?.()
+        }
+        return
+      } finally {
+        this.loading = false
+      }
+    }
+    if (!this.wantsTrack || !this.music) return
+    const node = (this.song = c.createBufferSource())
+    this.musicGain = c.createGain()
+    this.musicGain.gain.value = 0
+    this.musicGain.gain.setTargetAtTime(0.32, c.currentTime, 0.13)
+    node.buffer = this.loop
+    node.loop = true
+    node.connect(this.musicGain).connect(c.destination)
+    this.playbackStart = c.currentTime - this.position
+    node.start(0, this.position)
+  }
   unlock() {
-    if (!this.enabled || !window.AudioContext) return
+    if ((!this.enabled && !this.music) || !window.AudioContext) return
     if (!this.context) {
       const c = (this.context = new AudioContext())
       this.master = c.createGain()
@@ -48,16 +101,16 @@ export class Motor {
   }
   stop() {
     if (!this.context) return
+    this.failed = false
+    void this.track(false)
     for (const v of [this.gain, this.road]) v?.gain.setTargetAtTime(0, this.context.currentTime, 0.025)
   }
   update(d: Drive, active: boolean) {
     if (!this.context || !this.master) return
     const t = this.context.currentTime
+    if ((active && this.music && !this.failed) !== this.wantsTrack) void this.track(active)
     this.master.gain.setTargetAtTime(this.enabled ? 0.55 : 0, t, 0.015)
-    if (!this.enabled || !active) {
-      this.stop()
-      return
-    }
+    if (!this.enabled || !active) return
     const v = d.speed,
       gear = Math.min(5, Math.floor(v / 12))
     const rpm = 26 + v * 1.4 + (v - gear * 12) * 4.8 + d.throttle * 15
@@ -70,8 +123,9 @@ export class Motor {
     const c = this.context
     if (!c || !this.enabled) return
     const now = c.currentTime
-    const hit = type === "impact" || type === "wreck" || type === "land"
-    const whoosh = type === "close" || type === "boost" || type === "pass" || type === "jump"
+    const hit = type === "smash" || type === "impact" || type === "wreck" || type === "land"
+    const whoosh =
+      type === "lift" || type === "close" || type === "boost" || type === "pass" || type === "jump"
     const length = hit ? 0.32 : whoosh ? 0.43 : type === "horn" ? 0.3 : 0.077
     const env = c.createGain()
     env.gain.setValueAtTime(0.001, now)

@@ -11,8 +11,10 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts",
     "build": "vite build",
-    "verify": "npm run typecheck && npm test && npm run build",
-    "server": "tsx server/main.ts"
+    "verify": "npm run typecheck && npm test && npm run build:toy",
+    "server": "tsx server/main.ts",
+    "build:toy": "npm run build && node scripts/toy-package.mjs",
+    "test:browser": "node scripts/browser-smoke.mjs"
   },
   "dependencies": {
     "three": "^0.188.0",
@@ -22,6 +24,8 @@
     "@types/node": "^22.20.8",
     "@types/three": "^0.188.0",
     "@types/ws": "^8.18.2",
+    "fflate": "^0.8.4",
+    "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "tsx": "^4.23.18",
     "typescript": "^5.9.3",

@@ -13,14 +13,23 @@ const keys = new Map([
   ["ShiftLeft", "boost"],
   ["ShiftRight", "boost"],
 ])
-type Press = { kind: string; button?: HTMLElement; value: number; start?: number }
+type Press = {
+  kind: string
+  button?: HTMLElement
+  value: number
+  start?: number
+  tap?: number
+  latch?: boolean
+}
 export class Controller {
   readonly state: Controls = neutral()
+  private locked = false
   private held = new Map<string, Press>()
   constructor(
     root: HTMLElement,
     private active: () => boolean,
     private action: (key: string) => void,
+    private tapThrottle: () => boolean,
   ) {
     window.addEventListener("keydown", (e) => {
       if (e.key === "Meta") this.clearKeys()
@@ -55,6 +64,7 @@ export class Controller {
         e.preventDefault()
         this.action("wake")
         const kind = el.dataset.control!
+        if (kind === "gas" && this.isDown("gas") && this.tapThrottle()) return
         if (kind === "wheel" && this.isDown("wheel")) return
         // A host gesture may have cancelled the OS pointer before capture.
         try {
@@ -63,10 +73,15 @@ export class Controller {
           if (!(error instanceof DOMException) || error.name !== "NotFoundError") throw error
           // Pointer release is also observed at the window boundary.
         }
-        const press: Press = { kind, button: el, value: 1 }
+        const press: Press = { kind, button: el, value: 1, latch: kind === "gas" && this.tapThrottle() }
         if (kind === "wheel") {
           const rect = el.getBoundingClientRect()
           press.start = rect.left + rect.width / 2
+          if (
+            Math.hypot(e.clientX - press.start, e.clientY - rect.top - rect.height / 2) <
+            rect.width * 0.18
+          )
+            press.tap = e.timeStamp
           press.value = clamp((e.clientX - press.start) / (rect.width * 0.37), -1, 1)
         }
         this.held.set(String(e.pointerId), press)
@@ -81,12 +96,31 @@ export class Controller {
         if (press?.kind !== "wheel" || !press.button) return
         e.preventDefault()
         press.value = clamp((e.clientX - press.start!) / (press.button.clientWidth * 0.37), -1, 1)
+        if (Math.abs(press.value) > 0.4) press.tap = undefined
         this.sync()
       },
       { passive: false },
     )
     for (const name of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
-      window.addEventListener(name, (e) => this.release(String(e.pointerId)), true)
+      window.addEventListener(
+        name,
+        (e) => {
+          const press = this.held.get(String(e.pointerId))
+          if (name === "pointerup" && press?.tap !== undefined && e.timeStamp - press.tap < 220)
+            this.action("horn")
+          if (press?.latch && this.tapThrottle()) {
+            const rect = press.button!.getBoundingClientRect()
+            const inside =
+              e.clientX >= rect.left &&
+              e.clientX <= rect.right &&
+              e.clientY >= rect.top &&
+              e.clientY <= rect.bottom
+            this.locked = name === "pointerup" && inside && !this.locked && !this.isDown("brake")
+          }
+          this.release(String(e.pointerId))
+        },
+        true,
+      )
     }
     // Secondary touches do not consistently synthesize click on mobile.
     root.addEventListener("pointerup", (e) => {
@@ -135,16 +169,28 @@ export class Controller {
     return false
   }
   private sync() {
-    this.state.gas = this.isDown("gas")
     this.state.brake = this.isDown("brake")
+    if (this.state.brake || !this.tapThrottle()) this.locked = false
+    this.state.gas = this.locked || this.isDown("gas")
     this.state.boost = this.isDown("boost")
     this.state.turn = Number(this.isDown("right")) - Number(this.isDown("left"))
     for (const p of this.held.values()) if (p.kind === "wheel") this.state.turn = p.value
     for (const el of document.querySelectorAll<HTMLElement>("[data-control]")) {
-      el.classList.toggle("down", this.isDown(el.dataset.control!))
+      const gas = el.dataset.control === "gas"
+      el.classList.toggle("down", gas ? this.state.gas : this.isDown(el.dataset.control!))
+      if (gas) {
+        const label = el.querySelector("span")
+        if (label) label.textContent = this.locked ? "已锁定" : "油门"
+        if (this.tapThrottle()) el.setAttribute("aria-pressed", String(this.locked))
+        else el.removeAttribute("aria-pressed")
+      }
     }
   }
+  reconcile() {
+    if (this.active()) this.sync()
+  }
   clear() {
+    this.locked = false
     this.held.clear()
     this.sync()
   }

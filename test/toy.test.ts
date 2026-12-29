@@ -179,3 +179,28 @@ test("flipping between boards shares an in-flight read", async () => {
   await Promise.all([bridge.scores(1), bridge.scores(2), bridge.scores(1)])
   assert.equal(count, 2)
 })
+
+test("a read-only Toy preview loads cloud progress and never attempts writes", async () => {
+  const { api, saved, profile, bridge } = mock({
+    isSupport: async (name) => name !== "setCloudStorage" && name !== "submitScore",
+    getCloudStorage: async () => ({ [storageKey]: encode({ ...initial(), metres: 3200 }) }),
+  })
+  await bridge.attach(api)
+  assert.equal(profile.data.metres, 3200)
+  assert.equal(bridge.status, "readonly")
+  profile.data.metres = 6400
+  await bridge.flush()
+  assert.equal(saved.length, 0)
+  await assert.rejects(bridge.submit(1, 600, "逐浪 GT"))
+})
+
+test("service errors surface a safe status without including URLs or request data", async () => {
+  const { serviceStatus } = await import("../src/platform/toy")
+  assert.equal(serviceStatus({ type: "unsupported", message: "private contents" }), "当前环境不支持")
+  assert.equal(
+    serviceStatus({ type: "http_error", code: 307044, message: "private contents" }),
+    "平台返回 307044",
+  )
+  assert.equal(serviceStatus({ type: "http_error", message: "private contents" }), "网络请求失败")
+  assert.equal(serviceStatus(Error("private contents")), "未获确认")
+})

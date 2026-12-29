@@ -1,0 +1,425 @@
+{
+  "method": "T3 local production, DPR 2, warm reloads, callback cadence on keyboard acceleration. The phone-shaped windows are browser sizes on the desktop.",
+  "controls": [
+    {
+      "h": 720,
+      "minTap": 46,
+      "offscreen": 0,
+      "overlap": 0,
+      "screen": "drive",
+      "speed": "59",
+      "w": 1280
+    },
+    {
+      "h": 390,
+      "minTap": 44,
+      "offscreen": 0,
+      "overlap": 0,
+      "screen": "drive",
+      "speed": "59",
+      "w": 844
+    },
+    {
+      "h": 844,
+      "minTap": 44,
+      "offscreen": 0,
+      "overlap": 0,
+      "screen": "drive",
+      "speed": "60",
+      "w": 390
+    },
+    {
+      "h": 420,
+      "minTap": 44,
+      "offscreen": 0,
+      "overlap": 0,
+      "screen": "drive",
+      "speed": "59",
+      "w": 390
+    }
+  ],
+  "trials": [
+    {
+      "w": 1280,
+      "h": 720,
+      "loading": {
+        "duration": 690,
+        "marks": [
+          [
+            "tidal-init",
+            49
+          ],
+          [
+            "tidal-webgl",
+            68
+          ],
+          [
+            "tidal-sky",
+            106
+          ],
+          [
+            "tidal-road",
+            151
+          ],
+          [
+            "tidal-world",
+            183
+          ],
+          [
+            "tidal-drawn",
+            297
+          ],
+          [
+            "tidal-ready",
+            310
+          ]
+        ],
+        "paint": [
+          [
+            "first-paint",
+            340
+          ],
+          [
+            "first-contentful-paint",
+            340
+          ]
+        ],
+        "state": "home"
+      },
+      "cadence": {
+        "dpr": 2,
+        "fps": 120.03,
+        "frames": 672,
+        "h": 720,
+        "long": 0,
+        "ms": 5601,
+        "p50": 8.3,
+        "p95": 9.8,
+        "visible": "visible",
+        "w": 1280
+      },
+      "proof": {
+        "audio": [
+          [
+            1475276,
+            3
+          ]
+        ],
+        "buff": [
+          1605,
+          903
+        ],
+        "clock": "0:06.30",
+        "distance": "1,441 m",
+        "speed": "158"
+      },
+      "audioBefore": 0,
+      "errors": 0
+    },
+    {
+      "w": 844,
+      "h": 390,
+      "loading": {
+        "duration": 629,
+        "marks": [
+          [
+            "tidal-init",
+            50
+          ],
+          [
+            "tidal-webgl",
+            74
+          ],
+          [
+            "tidal-sky",
+            106
+          ],
+          [
+            "tidal-road",
+            126
+          ],
+          [
+            "tidal-world",
+            141
+          ],
+          [
+            "tidal-drawn",
+            225
+          ],
+          [
+            "tidal-ready",
+            256
+          ]
+        ],
+        "paint": [
+          [
+            "first-paint",
+            292
+          ],
+          [
+            "first-contentful-paint",
+            292
+          ]
+        ],
+        "state": "home"
+      },
+      "cadence": {
+        "dpr": 2,
+        "fps": 119.99,
+        "frames": 672,
+        "h": 390,
+        "long": 0,
+        "ms": 5603,
+        "p50": 8.3,
+        "p95": 10,
+        "visible": "visible",
+        "w": 844
+      },
+      "proof": {
+        "audio": [
+          [
+            1475276,
+            3
+          ]
+        ],
+        "buff": [
+          1477,
+          682
+        ],
+        "clock": "0:05.63",
+        "distance": "1,469 m",
+        "speed": "148"
+      },
+      "audioBefore": 0,
+      "errors": 0
+    },
+    {
+      "w": 390,
+      "h": 844,
+      "loading": {
+        "duration": 687,
+        "marks": [
+          [
+            "tidal-init",
+            29
+          ],
+          [
+            "tidal-webgl",
+            48
+          ],
+          [
+            "tidal-sky",
+            78
+          ],
+          [
+            "tidal-road",
+            124
+          ],
+          [
+            "tidal-world",
+            142
+          ],
+          [
+            "tidal-drawn",
+            257
+          ],
+          [
+            "tidal-ready",
+            287
+          ]
+        ],
+        "paint": [
+          [
+            "first-paint",
+            332
+          ],
+          [
+            "first-contentful-paint",
+            332
+          ]
+        ],
+        "state": "home"
+      },
+      "cadence": {
+        "dpr": 2,
+        "fps": 119.91,
+        "frames": 672,
+        "h": 844,
+        "long": 0,
+        "ms": 5608,
+        "p50": 8.3,
+        "p95": 10,
+        "visible": "visible",
+        "w": 390
+      },
+      "proof": {
+        "audio": [
+          [
+            1475276,
+            3
+          ]
+        ],
+        "buff": [
+          682,
+          1477
+        ],
+        "clock": "0:05.65",
+        "distance": "1,469 m",
+        "speed": "148"
+      },
+      "audioBefore": 0,
+      "errors": 0
+    },
+    {
+      "w": 390,
+      "h": 420,
+      "loading": {
+        "duration": 594,
+        "marks": [
+          [
+            "tidal-init",
+            54
+          ],
+          [
+            "tidal-webgl",
+            78
+          ],
+          [
+            "tidal-sky",
+            110
+          ],
+          [
+            "tidal-road",
+            130
+          ],
+          [
+            "tidal-world",
+            139
+          ],
+          [
+            "tidal-drawn",
+            217
+          ],
+          [
+            "tidal-ready",
+            245
+          ]
+        ],
+        "paint": [
+          [
+            "first-paint",
+            276
+          ],
+          [
+            "first-contentful-paint",
+            276
+          ]
+        ],
+        "state": "home"
+      },
+      "cadence": {
+        "dpr": 2,
+        "fps": 119.97,
+        "frames": 672,
+        "h": 420,
+        "long": 0,
+        "ms": 5602,
+        "p50": 8.3,
+        "p95": 9.9,
+        "visible": "visible",
+        "w": 390
+      },
+      "proof": {
+        "audio": [
+          [
+            1475276,
+            3
+          ]
+        ],
+        "buff": [
+          682,
+          735
+        ],
+        "clock": "0:05.62",
+        "distance": "1,470 m",
+        "speed": "148"
+      },
+      "audioBefore": 0,
+      "errors": 0
+    }
+  ],
+  "previewHUD": [
+    {
+      "time": "0:01.71",
+      "fps": "116 FPS",
+      "distance": "1,586 m",
+      "errors": 0
+    },
+    {
+      "time": "0:05.03",
+      "fps": "120 FPS",
+      "distance": "1,493 m",
+      "errors": 0
+    },
+    {
+      "time": "0:07.39",
+      "fps": "120 FPS",
+      "distance": "1,391 m",
+      "errors": 0
+    },
+    {
+      "time": "0:11.30",
+      "fps": "120 FPS",
+      "distance": "1,184 m",
+      "errors": 0
+    },
+    {
+      "time": "0:13.66",
+      "fps": "120 FPS",
+      "distance": "1,047 m",
+      "errors": 0
+    },
+    {
+      "time": "0:16.72",
+      "fps": "120 FPS",
+      "distance": "912 m",
+      "errors": 0
+    },
+    {
+      "time": "0:20.69",
+      "fps": "119 FPS",
+      "distance": "730 m",
+      "errors": 0
+    },
+    {
+      "time": "0:23.19",
+      "fps": "120 FPS",
+      "distance": "631 m",
+      "errors": 0
+    },
+    {
+      "time": "0:25.62",
+      "fps": "120 FPS",
+      "distance": "542 m",
+      "errors": 0
+    },
+    {
+      "time": "0:29.02",
+      "fps": "120 FPS",
+      "distance": "393 m",
+      "errors": 0
+    },
+    {
+      "time": "0:31.39",
+      "fps": "120 FPS",
+      "distance": "268 m",
+      "errors": 0
+    },
+    {
+      "time": "0:33.77",
+      "fps": "120 FPS",
+      "distance": "133 m",
+      "errors": 0
+    }
+  ]
+}

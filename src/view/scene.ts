@@ -3,6 +3,7 @@ import { Drive } from "../game/drive"
 import { clamp, damp, grade, roadX, roadY, yaw } from "../game/road"
 import { Atmosphere } from "./atmosphere"
 import { basic, MeshBatch } from "./mesh"
+import { Harbor, TireFx } from "./harbor"
 import { Scenery } from "./scenery"
 import { PlayerCar, reflections, TrafficView } from "./vehicle"
 
@@ -74,6 +75,8 @@ export class World {
   private readonly fleet = new Map<string, PlayerCar>()
   private readonly reflection = reflections()
   private readonly traffic: TrafficView
+  private readonly harbor = new Harbor(this.scene)
+  private readonly tireFx = new TireFx(this.scene)
   private readonly road: Scenery
   private readonly air: Atmosphere
   private readonly cabin = new Cabin(this.camera)
@@ -139,7 +142,7 @@ export class World {
     this.h = h
     this.aspect = w / h
     this.cap = Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(1450000 / (w * h)))
-    this.dpr = Math.max(0.65, this.cap)
+    this.dpr = this.cap
     this.renderer.setPixelRatio(this.dpr)
     this.renderer.setSize(w, h, false)
     this.camera.aspect = this.aspect
@@ -155,6 +158,9 @@ export class World {
     this.ambient.intensity = wet ? 1.01 : 1.41
     this.ambient.color.setHex(wet ? 0xb4d4ff : 0xdcefff)
   }
+  burst(d: Drive) {
+    this.tireFx.burst(d)
+  }
   impact(power: number) {
     this.kick = power
   }
@@ -164,7 +170,7 @@ export class World {
     this.resize()
   }
   private adaptive(dt: number) {
-    if (!this.allowScaling || dt <= 0 || dt > 0.095) return
+    if (!this.allowScaling || dt <= 0) return
     this.slow = dt > 0.021 ? this.slow + 1 : Math.max(0, this.slow - 0.45)
     this.fast = dt < 0.018 ? this.fast + 1 : 0
     if ((this.slow > 16 && this.dpr > 0.72) || (this.fast > 220 && this.dpr < this.cap - 0.05)) {
@@ -263,6 +269,8 @@ export class World {
     if (inside) this.cabin.update(d, cam, !touchWheel)
     this.sun.target.position.copy(this.car.root.position)
     this.sun.position.copy(this.sun.target.position).add(this.sunlight)
+    this.harbor.update(d.s, dt)
+    this.tireFx.update(d, dt, home)
     this.air.update(cam, dt)
     if (!home) this.adaptive(dt)
     this.renderer.render(this.scene, cam)

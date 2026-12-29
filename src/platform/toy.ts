@@ -32,7 +32,29 @@ const timeout = <T>(promise: Promise<T>, ms = 4200) =>
     const timer = setTimeout(() => reject(Error("平台响应超时")), ms)
     promise.then(resolve, reject).finally(() => clearTimeout(timer))
   })
-type WriteState = "local" | "syncing" | "synced" | "pending"
+// Show only a short, allow-listed service status. Host errors can contain private request data.
+export function serviceStatus(error: unknown) {
+  const x = error as { message?: unknown; code?: unknown; name?: unknown; type?: unknown }
+  const detail = [x?.type, x?.code, x?.message, x?.name].join(" ")
+  if (/read.only|预览.*只读|preview.*write/i.test(detail)) return "预览只读"
+  if (/未发布|not.published|无效.*toy|没有.*toy/i.test(detail)) return "暂无正式作品"
+  if (/存档版本/i.test(detail)) return "存档版本不兼容"
+  if (/invalid.param|参数.*误/i.test(detail)) return "平台参数无效"
+  if (/user.denied|拒绝授权/i.test(detail)) return "未授权"
+  if (/unsupported|不支持/i.test(detail)) return "当前环境不支持"
+  if (/unauthorized|not.logged|未登录/i.test(detail)) return "需登录"
+  if (/timeout|超时/i.test(detail)) return "请求超时"
+  if (/unavailable|未开通/i.test(detail)) return "服务不可用"
+  if (/not.found|不存在/i.test(detail)) return "暂无数据源"
+  const code = String(x?.code ?? "")
+  if (/^-?\d{1,9}$/.test(code)) return "平台返回 " + code
+  if (/http.error|network|网络/i.test(detail)) return "网络请求失败"
+  if (/jsb.error|bridge|channel/i.test(detail)) return "宿主未响应"
+  if (/not.allow|权限|forbidden|denied|blocked/i.test(detail)) return "未开放"
+  if (/internal.error|server.error|服务异常/i.test(detail)) return "服务异常"
+  return x?.name === "ToyError" ? "平台未确认" : "未获确认"
+}
+type WriteState = "readonly" | "local" | "syncing" | "synced" | "pending"
 type Signals = {
   save: (status: WriteState) => void
   state: (v: Container) => void
@@ -44,6 +66,12 @@ export class ToyBridge {
   status: WriteState = "local"
   container?: Container
   canRank = false
+  rankRead = false
+  cloudRead = false
+  rankStatus = ""
+  cloudStatus = ""
+  readonly preview = typeof location !== "undefined" && /^\/toy\/preview(?:\/|$)/.test(location.pathname)
+  private mayWrite = false
   canSubmit = false
   canRotate = false
   private sdk?: Toy
@@ -91,7 +119,8 @@ export class ToyBridge {
     )
     const [listen, read, rotate, rank, submit, load, save] = capabilities
     this.canRank = rank
-    this.canSubmit = submit
+    this.canSubmit = submit && !this.preview
+    this.mayWrite = save && !this.preview
     if (listen) {
       try {
         this.off = sdk.onContainerChange((state) => this.accept(state))
@@ -108,7 +137,7 @@ export class ToyBridge {
         /* Web has no App container. */
       }
     }
-    if (!load || !save) {
+    if (!load) {
       this.statusTo("local")
       return
     }
@@ -155,10 +184,16 @@ export class ToyBridge {
     this.statusTo("syncing")
     try {
       const data = await timeout(this.sdk.getCloudStorage([storageKey]))
+      this.cloudRead = true
+      this.cloudStatus = ""
       const raw = data[storageKey]
       const cloud = parseProgress(raw)
       if (raw && !cloud) throw Error("存档版本不兼容")
       if (cloud) this.profile.merge(cloud)
+      if (!this.mayWrite) {
+        this.statusTo("readonly")
+        return
+      }
       this.writable = true
       this.lastSaved = raw ?? encode(this.profile.data)
       if (!raw && (this.profile.data.metres || this.profile.data.changed)) this.lastSaved = ""
@@ -167,7 +202,8 @@ export class ToyBridge {
         return
       }
       this.statusTo(raw ? "synced" : "local")
-    } catch {
+    } catch (error) {
+      this.cloudStatus = serviceStatus(error)
       this.statusTo("pending")
     }
   }
@@ -213,8 +249,13 @@ export class ToyBridge {
     try {
       const rows = await request
       if (!Array.isArray(rows)) throw Error("暂时无法读取榜单")
+      this.rankRead = true
+      this.rankStatus = ""
       if (this.loading.get(board) === request) this.boardCache.set(board, { time: Date.now(), rows })
       return rows
+    } catch (error) {
+      this.rankStatus = serviceStatus(error)
+      throw error
     } finally {
       if (this.loading.get(board) === request) this.loading.delete(board)
     }
