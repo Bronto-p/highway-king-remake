@@ -23,6 +23,7 @@ export class Controller {
     private action: (key: string) => void,
   ) {
     window.addEventListener("keydown", (e) => {
+      if (e.key === "Meta") this.clearKeys()
       if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return
       const k = keys.get(e.code)
       if (!e.repeat && (e.code === "KeyP" || e.code === "Escape")) this.action("pause")
@@ -41,7 +42,10 @@ export class Controller {
         this.sync()
       }
     })
-    window.addEventListener("keyup", (e) => this.release(e.code))
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "Meta") this.clearKeys()
+      else this.release(e.code)
+    })
     root.addEventListener(
       "pointerdown",
       (e) => {
@@ -84,17 +88,41 @@ export class Controller {
     for (const name of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
       window.addEventListener(name, (e) => this.release(String(e.pointerId)), true)
     }
+    // Secondary touches do not consistently synthesize click on mobile.
+    root.addEventListener("pointerup", (e) => {
+      if (!this.active() || e.pointerType === "mouse") return
+      const el = (e.target as HTMLElement).closest<HTMLElement>("[data-action]")
+      if (!el || !el.dataset.action) return
+      const r = el.getBoundingClientRect()
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return
+      e.preventDefault()
+      // A pen can still send a compatibility click on the same element.
+      const dropClick = (event: MouseEvent) => {
+        if (event.detail !== 0) event.stopPropagation()
+      }
+      el.addEventListener("click", dropClick, { once: true })
+      window.setTimeout(() => el.removeEventListener("click", dropClick), 450)
+      this.action(el.dataset.action)
+    })
     root.addEventListener("contextmenu", (e) => e.preventDefault())
     for (const name of ["touchstart", "touchmove"] as const) {
       root.addEventListener(
         name,
         (e) => {
-          if (this.active() && e.cancelable && (e.target as HTMLElement).closest("[data-control]"))
+          if (
+            this.active() &&
+            e.cancelable &&
+            (e.target as HTMLElement).closest("[data-control],[data-action]")
+          )
             e.preventDefault()
         },
         { passive: false },
       )
     }
+  }
+  private clearKeys() {
+    for (const [code, press] of this.held) if (!press.button) this.held.delete(code)
+    this.sync()
   }
   private release(id: string) {
     const press = this.held.get(id)

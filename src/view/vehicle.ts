@@ -28,7 +28,7 @@ export function reflections() {
     c.fillStyle = "#ffebdd"
     c.fillRect(340, 84, 130, 9)
   })
-  map.mapping = T.EquirectangularReflectionMapping
+  map.wrapS = T.RepeatWrapping
   return map
 }
 const rubber = 0x111a23,
@@ -305,6 +305,58 @@ function shell(body: MeshBatch, trim: MeshBatch, windows: MeshBatch, lights: Mes
   trim.box(0, 1.084, 2.048, 2.014, 0.049, 0.22, graphite)
   for (let i of [-1, 1]) body.box(i * 1.01, 1.066, 2.06, 0.035, 0.134, 0.27, 0xffffff)
 }
+// One compact program for both coated paint and tinted glass. Sample the hand-built
+// panorama directly, avoiding the cost of convolving an HDR environment on startup.
+function coating(environment: T.Texture, glass: boolean) {
+  return new T.ShaderMaterial({
+    side: T.DoubleSide,
+    vertexColors: true,
+    uniforms: {
+      tint: { value: new T.Color(0xff4609) },
+      environment: { value: environment },
+      pane: { value: +glass },
+      wet: { value: 0 },
+    },
+    vertexShader: `
+      varying vec3 surface, nrm, base;
+      varying float height;
+      void main(){
+        vec4 world=modelMatrix*vec4(position,1.);
+        nrm=normalize(mat3(modelMatrix)*normal);
+        surface=world.xyz;
+        base=color;
+        height=position.y;
+        gl_Position=projectionMatrix*viewMatrix*world;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 surface, nrm, base;
+      varying float height;
+      uniform sampler2D environment;
+      uniform vec3 tint;
+      uniform float pane, wet;
+      void main(){
+        vec3 v=normalize(cameraPosition-surface);
+        vec3 n=normalize(nrm);
+        if(dot(n,v)<0.) n=-n;
+        vec3 r=reflect(-v,n);
+        float rim=pow(1.-max(dot(n,v),0.),3.);
+        vec2 envUV=vec2(.5+atan(r.z,r.x)*.159155,.5+asin(clamp(r.y,-1.,1.))*.31831);
+        vec3 sky=texture2D(environment,envUV).rgb;
+        vec3 light=normalize(vec3(10.,14.,-6.));
+        float diffuse=.46+.26*n.y+.68*max(dot(n,light),0.);
+        float highlight=pow(max(dot(r,light),0.),90.);
+        float occ=smoothstep(.08,.64,height)*.44+.56;
+        vec3 coat=tint*base*diffuse*occ+sky*(.034+.39*rim)+vec3(highlight*.73);
+        vec3 windowColor=vec3(.006,.019,.038)+sky*vec3(.13,.22,.34)*(.7+rim*1.2)*smoothstep(.1,1.3,height);
+        vec3 col=mix(coat,windowColor,pane);
+        gl_FragColor=vec4(col*mix(vec3(1.),vec3(.52,.66,.8),wet),1.);
+        #include <colorspace_fragment>
+      }
+    `,
+  })
+}
+
 export class PlayerCar {
   readonly root = new T.Group()
   readonly model = new T.Group()
@@ -312,7 +364,8 @@ export class PlayerCar {
   private readonly tires: T.Mesh[] = []
   private readonly fire: T.Sprite[] = []
   private readonly glows: T.Sprite[] = []
-  private readonly finish: T.MeshPhysicalMaterial
+  private readonly finish: T.ShaderMaterial
+  private readonly glass: T.ShaderMaterial
   private readonly taillight = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
   private spin = 0
   constructor(scene: T.Scene, environment: T.Texture) {
@@ -322,26 +375,8 @@ export class PlayerCar {
       lights = new MeshBatch(),
       rear = new MeshBatch()
     shell(body, trim, windows, lights, rear)
-    this.finish = new T.MeshPhysicalMaterial({
-      color: 0xff5824,
-      vertexColors: true,
-      side: T.DoubleSide,
-      roughness: 0.24,
-      metalness: 0.25,
-      clearcoat: 0.74,
-      clearcoatRoughness: 0.12,
-      envMap: environment,
-      envMapIntensity: 0.52,
-    })
-    const glass = new T.MeshStandardMaterial({
-      color: 0x4b6379,
-      vertexColors: true,
-      side: T.DoubleSide,
-      roughness: 0.13,
-      metalness: 0.92,
-      envMap: environment,
-      envMapIntensity: 1.21,
-    })
+    this.finish = coating(environment, false)
+    this.glass = coating(environment, true)
     const metal = new T.MeshPhongMaterial({
       vertexColors: true,
       side: T.DoubleSide,
@@ -350,7 +385,7 @@ export class PlayerCar {
     })
     body.add(this.model, this.finish)
     trim.add(this.model, metal)
-    windows.add(this.model, glass)
+    windows.add(this.model, this.glass)
     lights.add(this.model, basic())
     rear.add(this.model, this.taillight)
     const livery = new T.MeshBasicMaterial({
@@ -394,8 +429,9 @@ export class PlayerCar {
     })
     scene.add(this.root, this.shadow)
   }
-  paint(color: number) {
-    this.finish.color.setHex(color)
+  paint(color: number, wet: boolean) {
+    this.finish.uniforms.tint.value.setHex(color)
+    this.glass.uniforms.wet.value = this.finish.uniforms.wet.value = +wet
   }
   update(d: Drive, dt: number, brake: boolean, display: boolean) {
     const ground = roadY(d.s),

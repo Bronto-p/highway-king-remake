@@ -1,0 +1,290 @@
+{
+  "viewport": [
+    {
+      "h": 720,
+      "minTap": 46,
+      "offscreen": 0,
+      "overlap": 0,
+      "screen": "drive",
+      "speed": "59",
+      "w": 1280
+    },
+    {
+      "h": 390,
+      "minTap": 44,
+      "offscreen": 0,
+      "overlap": 0,
+      "screen": "drive",
+      "speed": "59",
+      "w": 844
+    },
+    {
+      "h": 844,
+      "minTap": 44,
+      "offscreen": 0,
+      "overlap": 0,
+      "screen": "drive",
+      "speed": "60",
+      "w": 390
+    },
+    {
+      "h": 420,
+      "minTap": 44,
+      "offscreen": 0,
+      "overlap": 0,
+      "screen": "drive",
+      "speed": "59",
+      "w": 390
+    }
+  ],
+  "raf": [
+    {
+      "l": {
+        "dpr": 2,
+        "fps": 120.01,
+        "frames": 504,
+        "h": 720,
+        "long": 0,
+        "ms": 4201,
+        "p50": 8.3,
+        "p95": 10,
+        "visible": "visible",
+        "w": 1280
+      },
+      "motion": [
+        "1,521 m",
+        "0:04.25",
+        "122"
+      ]
+    },
+    {
+      "l": {
+        "dpr": 2,
+        "fps": 116.43,
+        "frames": 489,
+        "h": 720,
+        "long": 2,
+        "ms": 4203,
+        "p50": 8.3,
+        "p95": 9.9,
+        "visible": "visible",
+        "w": 1280
+      },
+      "motion": [
+        "1,336 m",
+        "0:08.50",
+        "184"
+      ]
+    },
+    {
+      "l": {
+        "dpr": 2,
+        "fps": 115.47,
+        "frames": 485,
+        "h": 720,
+        "long": 2,
+        "ms": 4201,
+        "p50": 8.3,
+        "p95": 10,
+        "visible": "visible",
+        "w": 1280
+      },
+      "motion": [
+        "1,075 m",
+        "0:13.19",
+        "212"
+      ]
+    },
+    {
+      "l": {
+        "dpr": 2,
+        "fps": 103.75,
+        "frames": 437,
+        "h": 720,
+        "long": 2,
+        "ms": 4215,
+        "p50": 8.4,
+        "p95": 16.8,
+        "visible": "visible",
+        "w": 1280
+      },
+      "motion": [
+        "870 m",
+        "0:17.65",
+        "169"
+      ]
+    }
+  ],
+  "navigation": [
+    {
+      "duration": 734,
+      "marks": [
+        [
+          "tidal-init",
+          95
+        ],
+        [
+          "tidal-webgl",
+          115
+        ],
+        [
+          "tidal-sky",
+          153
+        ],
+        [
+          "tidal-road",
+          192
+        ],
+        [
+          "tidal-world",
+          207
+        ],
+        [
+          "tidal-drawn",
+          326
+        ],
+        [
+          "tidal-ready",
+          360
+        ]
+      ],
+      "paint": [
+        [
+          "first-paint",
+          408
+        ],
+        [
+          "first-contentful-paint",
+          408
+        ]
+      ],
+      "state": "home"
+    },
+    {
+      "duration": 779,
+      "marks": [
+        [
+          "tidal-init",
+          17
+        ],
+        [
+          "tidal-webgl",
+          24
+        ],
+        [
+          "tidal-sky",
+          54
+        ],
+        [
+          "tidal-road",
+          75
+        ],
+        [
+          "tidal-world",
+          93
+        ],
+        [
+          "tidal-drawn",
+          168
+        ],
+        [
+          "tidal-ready",
+          422
+        ]
+      ],
+      "paint": [
+        [
+          "first-paint",
+          452
+        ],
+        [
+          "first-contentful-paint",
+          452
+        ]
+      ],
+      "state": "home"
+    },
+    {
+      "duration": 616,
+      "marks": [
+        [
+          "tidal-init",
+          16
+        ],
+        [
+          "tidal-webgl",
+          23
+        ],
+        [
+          "tidal-sky",
+          53
+        ],
+        [
+          "tidal-road",
+          73
+        ],
+        [
+          "tidal-world",
+          82
+        ],
+        [
+          "tidal-drawn",
+          157
+        ],
+        [
+          "tidal-ready",
+          243
+        ]
+      ],
+      "paint": [
+        [
+          "first-paint",
+          268
+        ],
+        [
+          "first-contentful-paint",
+          268
+        ]
+      ],
+      "state": "home"
+    }
+  ],
+  "lastReload": {
+    "ready": 1896,
+    "fcp": 2104
+  },
+  "pointer": [
+    {
+      "angle": "rotate(79.6761deg)",
+      "down": [
+        "wheel",
+        "gas"
+      ],
+      "speed": "36"
+    },
+    {
+      "angle": "rotate(0.670021deg)",
+      "down": [
+        "gas"
+      ],
+      "speed": "48"
+    },
+    {
+      "angle": "rotate(0.0202328deg)",
+      "down": [],
+      "speed": "49"
+    },
+    {
+      "angle": "rotate(6.61597e-09deg)",
+      "down": [
+        "brake"
+      ],
+      "speed": "0"
+    },
+    {
+      "angle": "rotate(6.61597e-09deg)",
+      "down": [],
+      "speed": "0"
+    }
+  ]
+}

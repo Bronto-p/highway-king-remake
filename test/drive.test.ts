@@ -89,3 +89,54 @@ test("rain increases stopping distance and boost reserves are bounded", () => {
   }
   assert.ok(drive(true) > drive(false))
 })
+
+test("traffic follows its lane without overlap or visible respawns", () => {
+  const d = new Drive(standard())
+  const last = d.traffic.map((v) => v.s)
+  let recycled = 0
+  for (let tick = 0; tick < 7200 && !d.result; tick++) {
+    d.step(gas)
+    for (const v of d.traffic) {
+      if (v.s - last[v.id] > 1) {
+        recycled++
+        assert.ok(v.s - d.s > 445)
+      }
+      last[v.id] = v.s
+      for (const other of d.traffic) {
+        if (v.id >= other.id || v.lane !== other.lane) continue
+        assert.ok(Math.abs(v.s - other.s) > 7)
+      }
+    }
+  }
+  assert.ok(recycled > 5)
+})
+test("following traffic brakes for the player and protection cannot award a pass", () => {
+  const d = new Drive(standard())
+  d.s = 12
+  const v = d.traffic[0]
+  Object.assign(v, { s: 0, lane: 1, x: 0, kind: 1, speed: 23, passed: true })
+  advance(d, 1, { ...gas, brake: true })
+  assert.ok(v.s < d.s - 4.4)
+  assert.equal(d.impacts, 0)
+  const shielded = new Drive(standard())
+  shielded.invulnerable = 1.4
+  shielded.speed = 42
+  Object.assign(shielded.traffic[0], { s: 4, x: 0, kind: 1, speed: 15 })
+  advance(shielded, 0.7)
+  assert.equal(shielded.impacts, 0)
+  assert.equal(shielded.passes, 0)
+  assert.equal(shielded.closeCalls, 0)
+})
+
+test("a vehicle touched during protection still collides when protection ends", () => {
+  const d = new Drive(standard())
+  d.invulnerable = 0.08
+  d.speed = 17
+  const v = d.traffic[0]
+  Object.assign(v, { s: 3, x: 0, lane: 1, kind: 1, speed: 17 })
+  advance(d, 0.04)
+  assert.ok(v.touched && !v.hit)
+  advance(d, 0.08)
+  assert.equal(d.impacts, 1)
+  assert.equal(d.passes, 0)
+})

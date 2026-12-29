@@ -21,6 +21,7 @@ class Cabin {
     b.box(0, -0.561, -0.635, 3.86, 0.185, 0.125, 0x111a27)
     b.box(0, -0.379, -0.722, 0.44, 0.175, 0.159, 0x0a1822)
     for (let i = -14; i <= 14; i++) {
+      if (Math.abs(i) < 7) continue
       const a = (i / 14) * 1.2
       b.box(
         Math.sin(a) * 0.177,
@@ -102,6 +103,7 @@ export class World {
       alpha: false,
       powerPreference: "high-performance",
     })
+    performance.mark("tidal-webgl")
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = T.PCFShadowMap
     this.sun.castShadow = true
@@ -114,7 +116,9 @@ export class World {
     this.scene.add(this.sun.target)
     this.scene.add(this.camera, this.ambient, this.sun)
     this.air = new Atmosphere(this.scene)
+    performance.mark("tidal-sky")
     this.road = new Scenery(this.scene)
+    performance.mark("tidal-road")
     this.car = new PlayerCar(this.scene, reflections())
     this.traffic = new TrafficView(this.scene)
     this.homeDrive = new Drive({ ...d.config, traffic: 0 })
@@ -175,7 +179,7 @@ export class World {
     this.clock += dt
     if (drive.config.rain !== this.rain) this.setWeather(drive.config.rain)
     this.road.update(d.s)
-    this.car.paint(drive.config.car.color)
+    this.car.paint(drive.config.car.color, this.rain)
     this.car.update(d, dt, braking, home)
     this.car.root.visible = this.car.shadow.visible = !inside
     this.traffic.update(home ? [] : d.traffic, d.s, d.x, inside)

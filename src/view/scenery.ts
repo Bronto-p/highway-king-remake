@@ -243,7 +243,6 @@ export class Scenery {
   private current = -999
   constructor(private scene: T.Scene) {
     distantHills(scene)
-    this.update(0)
   }
   weather(wet: boolean) {
     this.asphalt.color.setHex(wet ? 0x91a5b8 : 0xe9e9ed)

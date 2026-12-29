@@ -15,7 +15,9 @@ type Screen = "home" | "drive" | "pause" | "settings" | "finish"
 let screen: Screen = "home",
   last: Screen = "home"
 let d = new Drive(standard())
+performance.mark("tidal-init")
 const world = new World(canvas, d)
+performance.mark("tidal-world")
 const controls = new Controller(root, () => screen === "drive", action)
 let clock = performance.now(),
   debt = 0,
@@ -24,6 +26,16 @@ let clock = performance.now(),
 const read = (id: string) => document.getElementById(id)!
 let labels: Record<string, HTMLElement> = {}
 function show(next: Screen) {
+  if (next === "settings" && screen === "settings") {
+    const template = document.createElement("template")
+    template.innerHTML = settings(prefs, d.config.rain)
+    for (const label of template.content.querySelectorAll<HTMLElement>("[data-action] strong")) {
+      const name = label.parentElement!.dataset.action
+      const active = root.querySelector('[data-action="' + name + '"] strong')
+      if (active) active.innerHTML = label.innerHTML
+    }
+    return
+  }
   controls.clear()
   motor.stop()
   screen = next
@@ -206,6 +218,7 @@ function frame(now: number) {
 function present() {
   show("home")
   world.render(d, "garage", 0, false)
+  performance.mark("tidal-drawn")
   requestAnimationFrame(() => performance.mark("tidal-ready"))
   requestAnimationFrame(frame)
 }

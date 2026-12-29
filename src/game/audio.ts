@@ -44,7 +44,7 @@ export class Motor {
       src.connect(wind).connect(this.road).connect(this.master)
       src.start()
     }
-    if (this.context.state === "suspended") void this.context.resume().catch(() => {})
+    if (this.context.state !== "running") void this.context.resume().catch(() => {})
   }
   stop() {
     if (!this.context) return

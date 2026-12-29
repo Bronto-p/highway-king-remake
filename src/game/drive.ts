@@ -20,6 +20,7 @@ export type Traffic = {
   speed: number
   kind: number
   lane: number
+  touched: boolean
   hit: boolean
   passed: boolean
   tossed: number
@@ -64,6 +65,8 @@ export class Drive {
   readonly traffic: Traffic[] = []
   readonly events: DriveEvent[] = []
   private readonly rand: () => number
+  private readonly order: Traffic[] = []
+  private readonly leader: (Traffic | undefined)[] = []
   private next = 0
   private ramp = 0
   private boostLocked = false
@@ -71,9 +74,21 @@ export class Drive {
   constructor(readonly config: Session) {
     this.rand = rng(config.seed)
     for (let id = 0; id < (config.traffic > 0 ? 18 : 0); id++) {
-      const v = { id, lane: 0, s: 0, x: 0, speed: 0, kind: 0, hit: false, passed: false, tossed: 0 }
+      const v = {
+        id,
+        lane: 0,
+        s: 0,
+        x: 0,
+        speed: 0,
+        kind: 0,
+        touched: false,
+        hit: false,
+        passed: false,
+        tossed: 0,
+      }
       this.place(v)
       this.traffic.push(v)
+      this.order.push(v)
     }
   }
   get score() {
@@ -88,15 +103,21 @@ export class Drive {
       ),
     )
   }
-  private place(v: Traffic) {
-    this.next = Math.max(this.s + 14, this.next) + (30 + this.rand() * 34) / this.config.traffic
+  private place(v: Traffic, recycled = false) {
+    // Replacements must start outside both the visible road and the traffic queue.
+    let frontier = this.s + 14
+    if (recycled) {
+      frontier = this.s + 445
+      for (const other of this.traffic) frontier = Math.max(frontier, other.s)
+    }
+    this.next = Math.max(frontier, this.next) + (30 + this.rand() * 34) / this.config.traffic
     v.s = this.next
     v.lane = Math.floor(this.rand() * 3)
     if (v.id === 0 && this.s === 0) v.lane = 2
     v.x = LANES[v.lane]
     v.speed = 14 + this.rand() * 11
     v.kind = Math.floor(this.rand() * 6)
-    v.hit = v.passed = false
+    v.touched = v.hit = v.passed = false
     v.tossed = 0
   }
   resetPosition() {
@@ -172,35 +193,42 @@ export class Drive {
         }
       }
     }
-    for (const v of this.traffic) {
-      v.s += dt * v.speed
-      const gap = v.s - this.s,
-        side = Math.abs(v.x - this.x)
-      if (gap < -35) {
-        this.place(v)
+    // Visit leaders first. A stopped player is also a leader to following traffic.
+    this.leader.fill(undefined)
+    this.order.sort((a, b) => b.s - a.s)
+    for (const v of this.order) {
+      if (v.s < this.s - 35 || v.tossed > 1.7) {
+        this.place(v, true)
         continue
       }
       if (v.tossed > 0) {
         v.tossed += dt
+        v.s += dt * v.speed
         continue
       }
-      if (
-        !v.hit &&
-        !v.passed &&
-        Math.abs(gap) < (v.kind === 5 ? 5.2 : 4.1) &&
-        side < 1.93 &&
-        this.y < 1.55
-      ) {
-        if (this.invulnerable <= 0) {
-          v.hit = true
-          const hitSide = this.x < v.x ? -1 : 1
-          this.impact(hitSide, false)
-          v.x = clamp(v.x - hitSide * 1.75, -6.1, 6.1)
-        }
+      const ahead = this.leader[v.lane]
+      const side = Math.abs(v.x - this.x)
+      const contact = v.kind === 5 ? 5.35 : 4.4
+      let next = v.s + dt * v.speed
+      if (ahead) next = Math.min(next, ahead.s - 10)
+      if (this.s - v.s >= contact && side < 1.98 && this.y < 1.55) {
+        next = Math.min(next, this.s - contact - 1)
       }
-      if (!v.passed && gap < -4.5) {
+      v.s = Math.max(v.s, next)
+      this.leader[v.lane] = v
+      const gap = v.s - this.s
+      if (!v.hit && Math.abs(gap) < contact && side < 1.93 && this.y < 1.55) {
+        // Protection prevents damage only. Contact is never a clean pass.
+        v.touched = true
+        if (this.invulnerable > 0) continue
+        v.hit = true
+        const hitSide = this.x < v.x ? -1 : 1
+        this.impact(hitSide, false)
+        v.x = clamp(v.x - hitSide * 1.75, -6.1, 6.1)
+      }
+      if (!v.passed && gap < -contact) {
         v.passed = true
-        if (!v.hit) {
+        if (!v.touched) {
           this.passes++
           const close = side < 2.8
           if (close) this.closeCalls++
