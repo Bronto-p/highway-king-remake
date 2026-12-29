@@ -133,7 +133,7 @@ export class Drive {
     v.lane = Math.floor(this.rand() * 3)
     if (v.id === 0 && this.s === 0) v.lane = 2
     v.x = LANES[v.lane]
-    v.speed = 14 + this.rand() * 11
+    v.speed = this.config.mode === "online" ? 16 + v.lane * 2 : 14 + this.rand() * 11
     v.kind = Math.floor(this.rand() * 6)
     v.touched = v.hit = v.passed = false
     v.tossed = 0
@@ -160,7 +160,8 @@ export class Drive {
   }
   step(input: Controls, dt = STEP) {
     if (this.result) return
-    if (this.idle && !input.gas && !input.boost) return
+    const online = this.config.mode === "online"
+    if (!online && this.idle && !input.gas && !input.boost) return
     this.idle = false
     this.elapsed += dt
     if (this.config.limit && this.elapsed > this.config.limit + 1e-8) {
@@ -176,7 +177,7 @@ export class Drive {
     if (burn && !this.boosting) this.events.push("boost")
     this.boosting = burn
     const surge = this.config.mode === "surge"
-    const lift = car.id === "jet" && !surge && burn && this.speed > 16.66
+    const lift = car.id === "jet" && !surge && !online && burn && this.speed > 16.66
     if (lift && !this.flying) this.events.push("lift")
     this.flying = lift
     this.boost = clamp(this.boost + (burn ? (surge ? -18 : -29) : surge ? 8 : 2.35) * dt, 0, 100)
@@ -223,7 +224,7 @@ export class Drive {
         this.y = Math.max(0, this.y + this.vy * dt)
       } else if (this.y > 0 || this.vy > 0) {
         this.airborne += dt
-        this.vy = Math.max(car.id === "jet" ? -4 : -18, this.vy - 16 * dt)
+        this.vy = Math.max(!online && car.id === "jet" ? -4 : -18, this.vy - 16 * dt)
         this.y = Math.max(0, this.y + this.vy * dt)
         if (this.y === 0) {
           if (this.vy < -5) this.events.push("land")
@@ -235,7 +236,7 @@ export class Drive {
     this.leader.fill(undefined)
     this.order.sort((a, b) => b.s - a.s)
     for (const v of this.order) {
-      if (v.s < this.s - 35 || v.tossed > 1.7) {
+      if (!online && (v.s < this.s - 35 || v.tossed > 1.7)) {
         this.place(v, true)
         continue
       }
@@ -249,7 +250,7 @@ export class Drive {
       const contact = v.kind === 5 ? 5.35 : 4.4
       let next = v.s + dt * v.speed
       if (ahead) next = Math.min(next, ahead.s - 10)
-      if (this.s - v.s >= contact && side < 1.98 && this.y < 1.55) {
+      if (!online && this.s - v.s >= contact && side < 1.98 && this.y < 1.55) {
         next = Math.min(next, this.s - contact - 1)
       }
       v.s = Math.max(v.s, next)
@@ -270,7 +271,7 @@ export class Drive {
         v.hit = true
         const hitSide = this.x < v.x ? -1 : 1
         this.impact(hitSide, false)
-        v.x = clamp(v.x - hitSide * 1.75, -6.1, 6.1)
+        if (!online) v.x = clamp(v.x - hitSide * 1.75, -6.1, 6.1)
       }
       if (!v.passed && gap < -contact) {
         v.passed = true

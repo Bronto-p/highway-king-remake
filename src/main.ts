@@ -1,5 +1,10 @@
 import "./ui/style.css"
 import "./ui/events.css"
+import "./online/room.css"
+import { RaceLink, roomEndpoint } from "./online/client"
+import { RaceMotion } from "./online/motion"
+import { onlinePanel, onlinePause, type Pane } from "./online/panel"
+import { defaults } from "./online/protocol"
 import { Motor } from "./game/audio"
 import { Drive, STEP, type DriveEvent } from "./game/drive"
 import { district, DISTANCE } from "./game/road"
@@ -22,7 +27,17 @@ const motor = new Motor()
 const profile = new Profile()
 const prefs = () => profile.data.prefs
 type Screen =
-  "home" | "drive" | "pause" | "settings" | "finish" | "events" | "chapters" | "brief" | "garage" | "rank"
+  | "home"
+  | "drive"
+  | "pause"
+  | "settings"
+  | "finish"
+  | "events"
+  | "chapters"
+  | "brief"
+  | "garage"
+  | "rank"
+  | "network"
 let screen: Screen = "home",
   last: Screen = "home",
   mode: Mode = "sprint"
@@ -76,6 +91,83 @@ const bridge = new ToyBridge(profile, {
   },
   notify,
 })
+const net = new RaceLink(roomEndpoint(), networkUpdate, notify)
+const rules = defaults()
+let pane: Pane = "index"
+let motion: RaceMotion | undefined
+let place = 1
+function networkUpdate() {
+  const s = net.state
+  if (s && (s.stage === "racing" || s.stage === "countdown")) {
+    if (!motion || motion.code !== s.code) {
+      motion?.dispose()
+      motion = new RaceMotion(world, s, net.slot)
+      d = motion.drive
+      messageTime = radioUntil = 0
+      radioPlayed = false
+      show("drive")
+    }
+    return
+  }
+  motion?.dispose()
+  motion = undefined
+  show("network")
+}
+function networkAction(key: string) {
+  const outfit = { car: profile.data.car, paint: profile.data.paint }
+  switch (key) {
+    case "network":
+      pane = "index"
+      show("network")
+      break
+    case "net-create":
+      pane = "create"
+      show("network")
+      break
+    case "net-join":
+      pane = "join"
+      show("network")
+      document.getElementById("code")?.focus()
+      break
+    case "net-match":
+      net.join({ t: "match", ...outfit })
+      break
+    case "net-weather":
+      rules.rain = !rules.rain
+      show("network")
+      break
+    case "net-flow":
+      rules.flow = (rules.flow + 1) % 3
+      show("network")
+      break
+    case "net-open":
+      net.join({ t: "create", ...rules, ...outfit })
+      break
+    case "net-enter": {
+      const code = (document.getElementById("code") as HTMLInputElement)?.value.trim()
+      if (!/^\d{6}$/.test(code)) {
+        notify("请输入六位房间号")
+        return
+      }
+      net.join({ t: "join", code, ...outfit })
+      break
+    }
+    case "net-ready":
+      net.send({ t: "ready", ready: !net.state?.players.find((p) => p.slot === net.slot)?.ready })
+      break
+    case "net-go":
+      net.send({ t: "go" })
+      break
+    case "net-home":
+      net.leave()
+      show("home")
+      break
+    case "net-leave":
+      pane = "index"
+      net.leave()
+      break
+  }
+}
 function renderPlatform() {
   const el = document.querySelector("#platform")
   if (el) el.outerHTML = platformOptions(profile, bridge)
@@ -134,6 +226,9 @@ function show(next: Screen) {
       root.innerHTML = ranking(profile, board)
       void ranks(false)
       break
+    case "network":
+      root.innerHTML = onlinePanel(net, pane, rules)
+      break
     case "drive":
       root.innerHTML = hud(prefs(), d)
       labels = {}
@@ -149,6 +244,7 @@ function show(next: Screen) {
         "message",
         "goal",
         "radio",
+        "net-state",
       ])
         labels[id] = document.getElementById(id)!
       labels.wheel = root.querySelector<HTMLElement>("[data-control=wheel] svg")!
@@ -158,7 +254,7 @@ function show(next: Screen) {
       root.innerHTML = settingsPage()
       break
     case "pause":
-      root.innerHTML = pause(d)
+      root.innerHTML = motion ? onlinePause() : pause(d)
       break
     case "finish":
       if (award) root.innerHTML = result(d, award, bridge.canSubmit)
@@ -224,6 +320,10 @@ function action(key: string) {
     return
   }
   motor.fx("click")
+  if (key === "network" || key.startsWith("net-")) {
+    networkAction(key)
+    return
+  }
   const save = () => {
     profile.saveChoices()
     if (screen !== "settings" && screen !== "drive") void bridge.flush()
@@ -326,7 +426,12 @@ function action(key: string) {
       show(last)
       break
     case "pause":
+      if (screen === "network") {
+        networkAction("net-home")
+        break
+      }
       if (screen === "drive") {
+        if (motion) net.clearControls()
         show("pause")
         void bridge.flush()
       } else if (screen === "pause") show("drive")
@@ -433,7 +538,24 @@ function updateHud() {
   labels.condition.parentElement!.classList.toggle("danger", d.damage >= 70)
   labels.energy.style.clipPath = "inset(0 " + (100 - d.boost) + "% 0 0)"
   labels.progress.style.transform = "scaleX(" + s / DISTANCE + ")"
-  labels.hint.hidden = d.elapsed > 0
+  labels.hint.hidden = d.elapsed > 0 || !!motion
+  if (motion && net.state) {
+    const s = net.state,
+      self = s.players.find((p) => p.slot === net.slot)
+    put("goal", "第 " + place + " / " + s.players.length)
+    const line = net.reconnecting
+      ? "正在重连…"
+      : s.stage === "countdown"
+        ? "按住油门 · " + Math.max(1, Math.ceil(s.left / 1000))
+        : self?.result
+          ? (self.result === "finish" ? "已冲线" : "本车已退赛") + " · 等待对手"
+          : d.elapsed < 1
+            ? "出发！"
+            : s.left < 10000
+              ? "剩余 " + Math.ceil(s.left / 1000) + " 秒"
+              : ""
+    put("net-state", line)
+  }
   if (d.config.mode === "story" && d.s >= 610 && !radioPlayed) {
     radioPlayed = true
     radioUntil = d.elapsed + 3.2
@@ -448,7 +570,8 @@ function updateHud() {
 function interrupt() {
   controls.clear()
   motor.stop()
-  if (screen === "drive") show("pause")
+  if (motion) net.clearControls()
+  else if (screen === "drive") show("pause")
   void bridge.flush()
 }
 window.addEventListener("blur", interrupt)
@@ -456,6 +579,7 @@ window.addEventListener("pagehide", interrupt)
 document.addEventListener("visibilitychange", () => {
   clock = performance.now()
   if (document.hidden) interrupt()
+  else net.foreground()
 })
 window.addEventListener("resize", () => {
   controls.clear()
@@ -475,12 +599,19 @@ function frame(now: number) {
   if (!driving && elapsed < 1 / 32) return
   clock = now
   const dt = Math.min(elapsed, 0.1)
+  if (motion && net.state) {
+    if (driving) net.controls(controls.state)
+    place = motion.update(net.state, (performance.now() - net.received) / 1000, dt, prefs().cabin, driving)
+    if (!driving) d.events.length = 0
+  }
   if (driving) {
-    debt += dt
-    while (debt >= STEP) {
-      d.step(controls.state)
-      debt -= STEP
-      if (d.result) break
+    if (!motion) {
+      debt += dt
+      while (debt >= STEP) {
+        d.step(controls.state)
+        debt -= STEP
+        if (d.result) break
+      }
     }
     drainEvents()
     if (screen === "drive" && now - hudAt > 1000 / 60 - 1.5) {
@@ -507,5 +638,6 @@ function present() {
   requestAnimationFrame(() => performance.mark("tidal-ready"))
   requestAnimationFrame(frame)
   connect(bridge)
+  net.tryResume()
 }
 present()
