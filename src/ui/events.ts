@@ -35,7 +35,9 @@ export function choices(mode: Mode) {
         (m, i) => `
     <button data-action="mode-${m.id}" class="mode-row ${mode === m.id ? "selected" : ""}" aria-pressed="${mode === m.id}"><b>${num(i + 1)}</b><span><strong>${m.title}</strong><small>${m.desc}</small></span>${icon("right")}</button>`,
       )
-      .join("")}</div>`,
+      .join(
+        "",
+      )}<button data-action="network" class="mode-row"><b>06</b><span><strong>联机竞速</strong><small>好友房与随机匹配，2–3 人同场。</small></span>${icon("right")}</button></div>`,
     "home",
   )
 }

@@ -16,9 +16,9 @@ export function hud(prefs: Prefs, d: Drive) {
   return `<div class="race">
     <header>
       <div class="route"><div class="way"><b id="section">朝汐湾</b><small id="distance">1,600 m</small></div><div class="progress"><div id="progress"></div></div><div class="race-time"><time id="timer">0:00.00</time><small id="goal"></small></div></div>
-      <nav>${iconButton("camera", "camera", "切换视角")}${iconButton("pause", "pause", "暂停")}</nav>
+      <nav>${iconButton("camera", "camera", "切换视角")}${d.config.mode === "online" ? iconButton("pause", "close", "比赛菜单") : iconButton("pause", "pause", "暂停")}</nav>
     </header>
-    <div id="message" role="status"></div><div id="radio" hidden></div>
+    <div id="message" role="status"></div><div id="radio" hidden></div><div id="net-state"></div>
     <div id="hint"><strong>踩下油门出发</strong><p>${objective(d)}</p><p class="keys">W / S 加减速　A / D 转向　Shift 加速　C 视角　P 暂停</p></div>
     <div class="controls">
       <div class="steering">${

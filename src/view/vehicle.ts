@@ -445,6 +445,21 @@ export class PlayerCar {
     })
     scene.add(this.root, this.shadow)
   }
+  dispose(scene: T.Scene) {
+    const removed = new Set<T.Material>()
+    for (const group of [this.root, this.shadow]) {
+      scene.remove(group)
+      group.traverse((child) => {
+        if (child instanceof T.Mesh) child.geometry.dispose()
+        if (!(child instanceof T.Mesh || child instanceof T.Sprite)) return
+        const mat = child.material
+        if (Array.isArray(mat) || removed.has(mat)) return
+        removed.add(mat)
+        if (mat.map instanceof T.Texture) mat.map.dispose()
+        mat.dispose()
+      })
+    }
+  }
   paint(color: number, wet: boolean) {
     this.finish.uniforms.tint.value.setHex(color)
     this.glass.uniforms.wet.value = this.finish.uniforms.wet.value = +wet

@@ -52,3 +52,22 @@ M2 的四种窗口驾驶图为 [390×844](compare/m2/m2-drive-390x844.jpg)、[84
 代码复核后增加跨月天气抽样、云端画质应用和电台内容重挂。实机以外的 T3 浏览器中途暂停验证通过，恢复后显示相同电台台词。上表每日挑战的成绩是更新种子算法前的留档，不代表新版当日车流和天气。
 
 使用更新后的日期种子再次[完成每日挑战](compare/m2/m2-final-daily.jpg)，24.26 秒、8065 分、20 次超车、零碰撞。[M2 结算和按钮测量](compare/m2/measurements.json)。
+
+## M3 本地联机
+
+T3 Code 浏览器使用不同标签、独立会话和本机 WebSocket。桌面与半屏分别观察并读取服务器的结算。每局每个窗口都完成了交互，未用预录轨迹替代。每个窗口的观测时间点不同，不将帧采样当成往返延时测试。
+
+|场次|结果与用时|各端证据|
+|---|---|---|
+|双人好友房，晴天无车流|1 号 29.80 秒、2 号 30.10 秒。2 号中途重载，重新进入同一场继续驾驶。|[并排行驶](compare/m3/m3-private-race-2.jpg) · [重连后](compare/m3/m3-private-reconnected.jpg) · [端 1](compare/m3/m3-private-outcome-1.jpg) · [端 2](compare/m3/m3-private-outcome-2.jpg)|
+|随机匹配，晴天轻车流|1 号 30.36 秒、2 号 33.36 秒。独立加入后自动倒计时。|[比赛中](compare/m3/m3-match-progress-1.jpg) · [端 1](compare/m3/m3-match-outcome-1.jpg) · [端 2](compare/m3/m3-match-outcome-2.jpg)|
+|三人好友房，阵雨|1 号 29.83 秒、2 号 30.30 秒、3 号 30.36 秒。两辆逐浪和一辆银翼同场。|[起跑](compare/m3/m3-trio-grid-1.jpg) · [端 1](compare/m3/m3-trio-outcome-1.jpg) · [端 2](compare/m3/m3-trio-outcome-2.jpg) · [端 3](compare/m3/m3-trio-outcome-3.jpg)|
+
+[测量记录](compare/m3/measurements.json)保存逐端读数和去掉“我”标记后的结算比对。上述三场的所有窗口均一致。退出后健康检查返回 0 房间、0 玩家。游戏控制台错误计数 0。另存 [桌面](compare/m3/m3-drive-1280x720.jpg)、[横屏](compare/m3/m3-drive-844x390.jpg)、[竖屏](compare/m3/m3-drive-390x844.jpg) 和 [半屏](compare/m3/m3-drive-390x420.jpg) 驾驶图。参考游戏只实际建房，无法推断双方网络延时或可靠性的相对优劣。
+
+未连接任何外部游戏服务器。B 站后台显示外部服务访问未开通；本机联调不代表正式宿主可连。见[联机说明](../server/README.md)。
+
+追加两场容错复测，两端的[结算记录](compare/m3/recovery.json)一致。
+
+- 倒计时期间一端离开，第三位车手进入匹配。保留期内两位在线车手各自等待，保留期结束后重新配对。[1 号](compare/m3/m3-repair-outcome-1.jpg) 32.07 秒、[2 号](compare/m3/m3-repair-outcome-2.jpg) 33.02 秒。
+- 比赛中短暂停住本项目的本机进程，模拟网络不再传输而连接未关闭。两端均显示[重连](compare/m3/m3-gap.jpg)，恢复后同场完赛，[1 号](compare/m3/m3-resume-outcome-1.jpg) 33.10 秒、[2 号](compare/m3/m3-resume-outcome-2.jpg) 35.33 秒。等待房另做约 8.75 秒断流测试，恢复后比对房间号相同。
