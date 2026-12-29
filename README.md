@@ -1,5 +1,20 @@
 # 潮汐公路
 
-为浏览器和 B 站 Toy 设计的原创低多边形海港驾驶游戏。项目代号为 highway-king-remake。
+[Toy](https://www.bilibili.com/toy/publish/guide) 和浏览器上的原创 3D 海港驾驶游戏。穿过朝汐湾、南浦大桥、东港货栈和天际大道，避开车流，靠近超车和跳台补充得分。代码仓库名沿用项目代号 highway-king-remake。
 
-[开发与验收计划](docs/PLAN.md) · [工作记录](docs/PROGRESS.md)
+## 本地驾驶
+
+使用 Node.js 22.12+，运行 `npm ci` 和 `npm run dev`，打开终端显示的本机地址。`npm run verify` 顺序执行类型检查、固定步长模拟测试和静态构建。输出位于 `dist/`，可从任意子目录提供静态服务。
+
+|操作|键盘|触控或鼠标|
+|---|---|---|
+|油门、刹车|W / S 或上下箭头|按住右侧踏板|
+|左右转向|A / D 或左右箭头|横拖方向盘，或在设置切换左右按键|
+|氮气加速|Shift|按住闪电按钮|
+|座舱与追车视角|C|点相机|
+|暂停与恢复|P 或 Esc|暂停键、继续驾驶|
+|鸣笛|空格|键盘快捷操作|
+
+场景、车身、材质、天空、雨水、图标和车辆音效在运行时由本项目代码生成。开发依赖通过 npm 锁定。代码使用 Vite、TypeScript 和 Three.js，不依赖其他游戏的代码或资源。
+
+[验收计划](docs/PLAN.md) · [工作记录](docs/PROGRESS.md) · [体验评测](docs/original-audit.md)

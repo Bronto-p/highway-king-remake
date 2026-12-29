@@ -1,0 +1,216 @@
+import { clamp, damp, DISTANCE, EDGE, LANES, RAMPS, rng } from "./road"
+
+export const STEP = 1 / 120
+export const coupe = {
+  id: "aurora",
+  name: "逐浪 GT",
+  color: 0xff4609,
+  top: 61,
+  power: 11.6,
+  grip: 1,
+  armor: 1,
+}
+export type Car = typeof coupe
+export type Controls = { gas: boolean; brake: boolean; turn: number; boost: boolean }
+export const neutral = (): Controls => ({ gas: false, brake: false, turn: 0, boost: false })
+export type Traffic = {
+  id: number
+  x: number
+  s: number
+  speed: number
+  kind: number
+  lane: number
+  hit: boolean
+  passed: boolean
+  tossed: number
+}
+export type DriveEvent = "impact" | "jump" | "land" | "pass" | "close" | "boost" | "finish" | "wreck"
+export type Session = {
+  seed: number
+  rain: boolean
+  car: Car
+  distance: number
+  traffic: number
+}
+export const standard = (): Session => ({
+  seed: 7862,
+  rain: false,
+  car: coupe,
+  distance: DISTANCE,
+  traffic: 1,
+})
+
+export class Drive {
+  s = 0
+  x = 0
+  y = 0
+  speed = 0
+  vx = 0
+  vy = 0
+  steer = 0
+  throttle = 0
+  damage = 0
+  invulnerable = 0
+  boost = 65
+  boosting = false
+  elapsed = 0
+  jumps = 0
+  passes = 0
+  closeCalls = 0
+  impacts = 0
+  maxSpeed = 0
+  airborne = 0
+  result: "finish" | "wreck" | null = null
+  readonly traffic: Traffic[] = []
+  readonly events: DriveEvent[] = []
+  private readonly rand: () => number
+  private next = 0
+  private ramp = 0
+  private boostLocked = false
+  private idle = true
+  constructor(readonly config: Session) {
+    this.rand = rng(config.seed)
+    for (let id = 0; id < (config.traffic > 0 ? 18 : 0); id++) {
+      const v = { id, lane: 0, s: 0, x: 0, speed: 0, kind: 0, hit: false, passed: false, tossed: 0 }
+      this.place(v)
+      this.traffic.push(v)
+    }
+  }
+  get score() {
+    return Math.max(
+      0,
+      Math.round(
+        this.s +
+          this.passes * 60 +
+          this.closeCalls * 150 +
+          this.jumps * 175 +
+          (this.result === "finish" ? Math.max(0, 3500 - this.elapsed * 55) + (100 - this.damage) * 7 : 0),
+      ),
+    )
+  }
+  private place(v: Traffic) {
+    this.next = Math.max(this.s + 14, this.next) + (30 + this.rand() * 34) / this.config.traffic
+    v.s = this.next
+    v.lane = Math.floor(this.rand() * 3)
+    if (v.id === 0 && this.s === 0) v.lane = 2
+    v.x = LANES[v.lane]
+    v.speed = 14 + this.rand() * 11
+    v.kind = Math.floor(this.rand() * 6)
+    v.hit = v.passed = false
+    v.tossed = 0
+  }
+  resetPosition() {
+    this.x = this.vx = this.vy = this.y = this.steer = this.speed = 0
+    this.invulnerable = 2.5
+  }
+  private impact(direction: number, barrier: boolean) {
+    if (this.invulnerable > 0) return
+    this.impacts++
+    this.damage = Math.min(100, this.damage + Math.ceil((barrier ? 9 : 20) / this.config.car.armor))
+    this.vx = direction * (barrier ? 3 : 5)
+    this.speed *= barrier ? 0.79 : 0.54
+    this.invulnerable = 1.4
+    this.boosting = false
+    this.events.push("impact")
+  }
+  step(input: Controls, dt = STEP) {
+    if (this.result) return
+    if (this.idle && !input.gas && !input.boost) return
+    this.idle = false
+    this.elapsed += dt
+    const { car, rain, distance } = this.config
+    this.invulnerable = Math.max(0, this.invulnerable - dt)
+    if (!input.boost || this.boost >= 20) this.boostLocked = false
+    if (this.boost <= 0) this.boostLocked = true
+    const burn = input.boost && !this.boostLocked && !input.brake && this.boost > 0
+    if (burn && !this.boosting) this.events.push("boost")
+    this.boosting = burn
+    this.boost = clamp(this.boost + (burn ? -29 : 2.35) * dt, 0, 100)
+    this.throttle = damp(this.throttle, (input.gas || burn) && !input.brake ? 1 : 0, 17, dt)
+    const drag = 1.15 + 0.001 * this.speed ** 2
+    const acceleration = this.throttle * car.power * (1 - (0.54 * this.speed) / car.top)
+    const stop = input.brake ? (rain ? 15.5 : 20) : 0
+    this.speed = clamp(this.speed + (acceleration + (burn ? 15 : 0) - drag - stop) * dt, 0, car.top * 1.24)
+    if (!burn && this.speed > car.top) this.speed = Math.max(car.top, this.speed - 7 * dt)
+    this.maxSpeed = Math.max(this.maxSpeed, this.speed)
+    this.steer = damp(this.steer, clamp(input.turn, -1, 1), 14, dt)
+    const grip = car.grip * (rain ? 0.76 : 1)
+    const lateral = this.steer * (7 + this.speed * 0.075) * clamp(this.speed / 7)
+    this.vx = damp(this.vx, lateral, (this.y > 0 ? 2 : 9) * grip, dt)
+    this.x += this.vx * dt
+    if (Math.abs(this.x) > EDGE - 0.98) {
+      this.x = Math.sign(this.x) * (EDGE - 0.98)
+      if (this.speed > 6) this.impact(-Math.sign(this.x), true)
+    }
+    this.s = Math.min(distance, this.s + this.speed * dt)
+    const ramp = RAMPS[this.ramp]
+    if (
+      ramp &&
+      this.s >= ramp.s - 7 &&
+      this.s < ramp.s &&
+      Math.abs(this.x - ramp.lane) < 1.65 &&
+      this.vy === 0
+    ) {
+      this.y = Math.max(0, (this.s - ramp.s + 7) * 0.14)
+    } else {
+      if (ramp && this.s >= ramp.s) {
+        this.ramp++
+        if (Math.abs(this.x - ramp.lane) < 1.65 && this.speed > 13) {
+          this.vy = 4 + 0.095 * this.speed
+          this.y = 1
+          this.jumps++
+          this.events.push("jump")
+        }
+      }
+      if (this.y > 0 || this.vy > 0) {
+        this.airborne += dt
+        this.vy -= 16 * dt
+        this.y = Math.max(0, this.y + this.vy * dt)
+        if (this.y === 0) {
+          if (this.vy < -5) this.events.push("land")
+          this.vy = 0
+        }
+      }
+    }
+    for (const v of this.traffic) {
+      v.s += dt * v.speed
+      const gap = v.s - this.s,
+        side = Math.abs(v.x - this.x)
+      if (gap < -35) {
+        this.place(v)
+        continue
+      }
+      if (v.tossed > 0) {
+        v.tossed += dt
+        continue
+      }
+      if (
+        !v.hit &&
+        !v.passed &&
+        Math.abs(gap) < (v.kind === 5 ? 5.2 : 4.1) &&
+        side < 1.93 &&
+        this.y < 1.55
+      ) {
+        if (this.invulnerable <= 0) {
+          v.hit = true
+          const hitSide = this.x < v.x ? -1 : 1
+          this.impact(hitSide, false)
+          v.x = clamp(v.x - hitSide * 1.75, -6.1, 6.1)
+        }
+      }
+      if (!v.passed && gap < -4.5) {
+        v.passed = true
+        if (!v.hit) {
+          this.passes++
+          const close = side < 2.8
+          if (close) this.closeCalls++
+          this.boost = Math.min(100, this.boost + (close ? 22 : 6))
+          this.events.push(close ? "close" : "pass")
+        }
+      }
+    }
+    if (this.damage >= 100) this.result = "wreck"
+    else if (this.s >= distance) this.result = "finish"
+    if (this.result) this.events.push(this.result)
+  }
+}
