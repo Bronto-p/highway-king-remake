@@ -197,7 +197,17 @@ class Cockpit {
       if (!sky) {
         b.beam([-px, top - 0.06, -1.0], [-px + 0.1, ph, -0.5], 0.034, 0x56636f, 9, 0.04)
         b.beam([R + 0.12, top - 0.06, -1.02], [R + 0.02, ph, -0.5], 0.034, 0x56636f, 9, 0.04)
-        b.box((R - px) / 2, ph + 0.05, -0.56, R + px + 0.3, 0.09, 0.12, 0x343d46)
+        // Light roof lining with a dark glass edge and two folded sun visors.
+        const mid = (R - px) / 2,
+          wide = R + px + 0.3
+        b.box(mid, ph + 0.013, -0.607, wide, 0.014, 0.016, 0x20272d)
+        b.surface(0.12)
+        b.box(mid, ph + 0.07, -0.49, wide, 0.1, 0.22, 0xb9b09c)
+        for (const x of [mid - wide * 0.24, mid + wide * 0.24]) {
+          b.box(x, ph + 0.012, -0.535, wide * 0.4, 0.018, 0.09, 0xd2c8b2)
+          b.box(x, ph + 0.003, -0.572, wide * 0.38, 0.002, 0.004, 0x8d836f)
+        }
+        b.surface(0, 0.06)
       }
       const hoodRow = (z: number, k: number, y: number): P[] =>
         [-1, -0.82, -0.4, 0, 0.4, 0.82, 1].map((t) => [

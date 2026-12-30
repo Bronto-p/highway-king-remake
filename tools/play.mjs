@@ -11,13 +11,18 @@ const cached =
 const server = await createServer({
   root: process.cwd(),
   logLevel: "error",
-  server: { port: 21000 + (process.pid % 20000), host: "127.0.0.1", hmr: false },
+  server: { port: 21000 + (process.pid % 20000), host: "127.0.0.1", hmr: false, allowedHosts: true },
 })
 await server.listen()
 const port = server.httpServer.address().port
 const browser = await chromium.launch({
   executablePath: process.env.CHROME || (existsSync(cached) ? cached : undefined),
-  args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"],
+  args: [
+    "--use-angle=metal",
+    "--enable-gpu",
+    "--ignore-gpu-blocklist",
+    "--host-resolver-rules=MAP *.bilibilitoy.com 127.0.0.1",
+  ],
 })
 try {
   const page = await browser.newPage({
@@ -33,7 +38,13 @@ try {
       console.log(m.type(), m.text().slice(0, 700), m.location().url),
   )
   page.on("pageerror", (e) => console.log("pageerror", e.stack))
-  await page.route("**/toy-sdk.js", (r) => r.fulfill({ contentType: "text/javascript", body: "" }))
+  // INSETS="92,0,34,0" plays inside an App that covers those edges.
+  const [top, right, bottom, left] = (process.env.INSETS || "0,0,0,0").split(",").map(Number)
+  const app = `const s = { orientation: "portrait", immersive: true, viewport: {}, safeArea: ${JSON.stringify({ top, right, bottom, left })} };
+    window.toy = { isSupport: async (n) => n in window.toy, getContainerState: async () => s, onContainerChange: (f) => (f(s), () => {}) }`
+  await page.route("**/toy-sdk.js", (r) =>
+    r.fulfill({ contentType: "text/javascript", body: process.env.INSETS ? app : "" }),
+  )
   const steps = JSON.parse(list)
   if (steps[0]?.set)
     await page.addInitScript((set) => {
@@ -52,7 +63,7 @@ try {
       }
       if (!localStorage.new_king_v1) localStorage.new_king_v1 = JSON.stringify(base)
     }, steps.shift().set)
-  await page.goto(`http://127.0.0.1:${port}/`)
+  await page.goto(`http://${process.env.INSETS ? "play.bilibilitoy.com" : "127.0.0.1"}:${port}/`)
   await page.waitForFunction(() => performance.getEntriesByName("king-ready").length, null, {
     timeout: 30000,
   })

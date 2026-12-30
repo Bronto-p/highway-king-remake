@@ -48,6 +48,10 @@ function installFixture() {
     viewport: { width: 390, height: 844 },
   }
   const save = {}
+  window.coverEdges = (top, bottom) => {
+    state = { ...state, safeArea: { ...state.safeArea, top, bottom } }
+    listener(state)
+  }
   window.toy = {
     isSupport: async (name) => typeof window.toy[name] === "function",
     getContainerState: async () => state,
@@ -72,9 +76,12 @@ const shapes = [
   ["wide", 844, 390],
   ["half", 390, 420],
   ["desk", 1280, 720],
+  // Upright phones with the App's buttons over the top, as its publishing page shows them.
+  ["app", 375, 732, 92, 0],
+  ["small app", 375, 667, 80, 20],
 ]
 async function run(engine, name, origin) {
-  const parts = [shapes.slice(0, 1), shapes.slice(1, 2), shapes.slice(2), "hands", null]
+  const parts = [shapes.slice(0, 1), shapes.slice(1, 2), shapes.slice(2, 4), shapes.slice(4), "hands", null]
 
   // A machine may hold another Chromium build than the one this Playwright version asks for.
   const cached =
@@ -190,8 +197,9 @@ async function check(browser, name, origin, part) {
     const p = await control(kind).boundingBox()
     return { x: p.x + p.width / 2, y: p.y + p.height / 2 }
   }
-  const resize = async (width, height) => {
+  const resize = async (width, height, top = 48, bottom = 28) => {
     await page.setViewportSize({ width, height })
+    await sim.evaluate(([a, b]) => window.coverEdges(a, b), [top, bottom])
     await sim.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height])
     await page.waitForTimeout(120)
   }
@@ -202,8 +210,8 @@ async function check(browser, name, origin, part) {
     ...[0, 1, 2, 3].map((i) => ["story", ["chapter-" + i]]),
   ]
   let checked = 0
-  for (const [shape, w, h] of Array.isArray(part) ? part : []) {
-    await resize(w, h)
+  for (const [shape, w, h, top, bottom] of Array.isArray(part) ? part : []) {
+    await resize(w, h, top, bottom)
     await bounds(shape + " home")
     // Every trip on the phone shapes that matter most, one of each control set on the others.
     for (const [first, rest] of shape === "tall" || shape === "wide"
@@ -234,8 +242,8 @@ async function check(browser, name, origin, part) {
         await act("garage")
         await act("car-" + car)
         await act("equip")
-        for (const [shape, w, h] of shapes) {
-          await resize(w, h)
+        for (const [shape, w, h, top, bottom] of shapes) {
+          await resize(w, h, top, bottom)
           await act("mode-normal")
           await act("launch")
           await bounds([shape, "car", car, lefty ? "left" : "right"].join(" "))

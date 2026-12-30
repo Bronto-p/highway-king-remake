@@ -94,6 +94,7 @@ const bridge = new ToyBridge(profile, {
   },
   notify,
 })
+const emulator = bridge.preview && window.parent !== window.top
 let toastTimer = 0
 function notify(text: string) {
   clearTimeout(toastTimer)
@@ -111,9 +112,19 @@ function fit() {
   controls.clear()
   turned = prefs().turn === 1 && innerHeight > innerWidth
   stage.classList.toggle("turned", turned)
-  const s = turned ? { top: safe.right, right: safe.bottom, bottom: safe.left, left: safe.top } : safe
+  // The publishing emulator lays the App's buttons over the top of a full-height phone but its Web
+  // SDK reports no safe area, so keep that strip clear. Its half screen has a bar of its own.
+  const top = emulator && innerHeight > innerWidth * 1.4 ? Math.max(safe.top, 92) : safe.top
+  const s = turned
+    ? { top: safe.right, right: safe.bottom, bottom: safe.left, left: top }
+    : { ...safe, top }
   for (const side of ["top", "right", "bottom", "left"] as const)
     stage.style.setProperty("--sdk-" + side, s[side] + "px")
+  // How much height is left between the App's bars decides how full the upright menu may be.
+  const room = stage.clientHeight - s.top - s.bottom,
+    upright = stage.clientHeight > stage.clientWidth
+  stage.classList.toggle("tight", upright && room < 780)
+  stage.classList.toggle("snug", upright && room < 600)
   world.resize()
   applyLayout(stage)
   aimMirror()
@@ -946,9 +957,6 @@ function present() {
     setTimeout(() => world.warm(), 650)
   })
   requestAnimationFrame(frame)
-  // The publishing emulator puts a phone toolbar above a second frame, and its Web SDK
-  // does not report a safe area. Real SDK insets win.
-  if (bridge.preview && window.parent !== window.top) document.documentElement.classList.add("toy-emulator")
   connect(bridge)
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault()

@@ -65,14 +65,17 @@ async function open(w, h, save = {}) {
     page.screenshot({ path: out + "m5-" + name + ".jpg", type: "jpeg", quality: 84, scale: "css" })
   return { page, act, shot, close: () => page.context().close() }
 }
-const boots = []
-try {
-  for (const [w, h] of [
+// `node scripts/capture.mjs timings` measures only and keeps the pictures as they are.
+const views = [
     [390, 844],
     [844, 390],
     [390, 420],
     [1280, 720],
-  ]) {
+  ],
+  boots = []
+try {
+  // Timed one page at a time, before anything else is running.
+  for (const [w, h] of views) {
     const g = await open(w, h, { prefs: { cabin: w !== 844, clock: 1 } })
     boots.push({
       view: w + "x" + h,
@@ -80,6 +83,10 @@ try {
         Math.round(performance.getEntriesByName("king-ready")[0].startTime),
       ),
     })
+    await g.close()
+  }
+  const jobs = views.map(([w, h]) => async () => {
+    const g = await open(w, h, { prefs: { cabin: w !== 844, clock: 1 } })
     await g.page.waitForTimeout(900)
     await g.shot("menu-" + w + "x" + h)
     await g.act("mode-normal")
@@ -88,7 +95,7 @@ try {
     await g.page.waitForTimeout(3600)
     await g.shot("drive-" + w + "x" + h)
     await g.close()
-  }
+  })
   const scenes = [
     ["story-truck", { prefs: { cabin: false } }, ["story", "chapter-1", "launch"], "KeyW", 6000],
     ["story-moto", { prefs: { cabin: false } }, ["story", "chapter-2", "launch"], "KeyW", 5200],
@@ -112,18 +119,25 @@ try {
     ],
     ["garage", {}, ["garage", "car-2"], null, 900],
   ]
-  for (const [name, save, keys, hold, wait, hold2, wait2] of scenes) {
-    const g = await open(1280, 720, save)
-    for (const k of keys) await g.act(k)
-    if (hold) await g.page.keyboard.down(hold)
-    await g.page.waitForTimeout(wait)
-    if (hold2) {
-      await g.page.keyboard.down(hold2)
-      await g.page.waitForTimeout(wait2)
-    }
-    await g.shot(name)
-    await g.close()
-  }
+  for (const [name, save, keys, hold, wait, hold2, wait2] of scenes)
+    jobs.push(async () => {
+      const g = await open(1280, 720, save)
+      for (const k of keys) await g.act(k)
+      if (hold) await g.page.keyboard.down(hold)
+      await g.page.waitForTimeout(wait)
+      if (hold2) {
+        await g.page.keyboard.down(hold2)
+        await g.page.waitForTimeout(wait2)
+      }
+      await g.shot(name)
+      await g.close()
+    })
+  if (process.argv[2] !== "timings")
+    await Promise.all(
+      [0, 1, 2].map(async () => {
+        while (jobs.length) await jobs.shift()()
+      }),
+    )
   const g = await open(1280, 720, { prefs: { cabin: false } })
   await g.act("mode-rampage")
   await g.act("launch")

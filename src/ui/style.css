@@ -85,9 +85,6 @@ i {
   --bottom: max(env(safe-area-inset-left), var(--sdk-bottom, 0px));
   --left: max(env(safe-area-inset-top), var(--sdk-left, 0px));
 }
-.toy-emulator #stage:not(.turned) {
-  --sdk-top: 44px;
-}
 #world {
   position: absolute;
   inset: 0;
@@ -1877,6 +1874,97 @@ kbd {
   from {
     opacity: 0;
     transform: translateY(20px);
+  }
+}
+/* Upright is a phone shape, so it keeps the phone's wheel and no key hints even under a mouse. */
+@container stage (orientation: portrait) {
+  .hud kbd {
+    display: none;
+  }
+  .cabin .steer:has(.wheel) {
+    display: block;
+  }
+  .cabin:has(.wheel) .cabin-wheel {
+    display: none;
+  }
+}
+/* An upright phone whose height is partly under the App's own bars. */
+@container stage (orientation: portrait) and (min-height: 620.1px) {
+  .tight .home {
+    padding-top: calc(var(--top) + 8px);
+  }
+  .tight .brand {
+    margin-top: 0;
+  }
+  .tight .brand small {
+    margin-bottom: 3px;
+    font-size: 12px;
+  }
+  .tight .brand h1 {
+    font-size: 40px;
+  }
+  .tight .menu {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tight .menu > .ticket,
+  .tight .menu > .pair {
+    grid-column: 1 / -1;
+  }
+  .tight .menu > .motto,
+  .tight .menu .options em,
+  .tight .menu .vehicle em {
+    font-size: 0;
+  }
+  .tight .menu > .motto {
+    display: none;
+  }
+  .tight .menu .card {
+    min-height: 48px;
+    padding: 0 14px;
+  }
+  .tight .menu .vehicle {
+    min-height: 58px;
+  }
+  .tight .menu .ticket {
+    min-height: 60px;
+    padding-block: 5px 6px;
+  }
+  .tight .menu .ticket b {
+    font-size: 19px;
+  }
+  .snug .menu > .ticket {
+    grid-column: auto;
+    grid-template-columns: 28px 1fr;
+    padding-inline: 12px;
+  }
+  .snug .menu .ticket small,
+  .snug .menu .ticket > .icon {
+    display: none;
+  }
+  .snug .menu .ticket b {
+    font-size: 17px;
+    letter-spacing: 0.03em;
+  }
+}
+@container stage (orientation: portrait) and (min-height: 620.1px) {
+  /* No room above the pedals on the side that also holds the lights. */
+  .tight .lefty .special {
+    left: auto;
+    right: calc(var(--right) + 14px);
+  }
+  .snug .lights,
+  .snug .lights:is(.quiet *) {
+    top: calc(var(--top) + 62px);
+    gap: 6px;
+  }
+  .snug .signals,
+  .snug .signals:is(.quiet *) {
+    top: calc(var(--top) + 238px);
+    gap: 6px;
+  }
+  .snug .lights .chip,
+  .snug .signals .chip {
+    height: 38px;
   }
 }
 /* ---- Half screen ---- */
