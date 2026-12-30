@@ -103,7 +103,8 @@ export class RaceMotion {
   }
   update(state: Snapshot, age: number, dt: number, show: boolean) {
     const running = state.stage === "racing"
-    for (const [key, knock] of state.knocks) if (!this.drive.knocks.has(key)) this.drive.knocks.set(key, knock)
+    for (const [key, knock] of state.knocks)
+      if (!this.drive.knocks.has(key)) this.drive.knocks.set(key, knock)
     const self = state.players.find((p) => p.slot === this.slot)!
     this.local.update(self, age, dt, running)
     this.score = self.score
@@ -121,11 +122,13 @@ export class RaceMotion {
       this.position.y += 2.5
       this.position.project(this.world.camera)
       const v = this.position
-      label.hidden = !show || !car.root.visible || v.z < 0 || v.z > 1 || Math.abs(v.x) > 0.9 || Math.abs(v.y) > 0.8
+      label.hidden =
+        !show || !car.root.visible || v.z < 0 || v.z > 1 || Math.abs(v.x) > 0.9 || Math.abs(v.y) > 0.8
       if (!label.hidden) {
         label.style.left = (v.x + 1) * 50 + "%"
         label.style.top = (1 - v.y) * 50 + "%"
-        label.textContent = p.slot + " 号" + (p.on ? (gap > 30 ? " · " + Math.round(gap) + " m" : "") : " · 断线")
+        label.textContent =
+          p.slot + " 号" + (p.on ? (gap > 30 ? " · " + Math.round(gap) + " m" : "") : " · 断线")
       }
     }
     return standings(state.players, state.rules).findIndex((p) => p.slot === this.slot) + 1

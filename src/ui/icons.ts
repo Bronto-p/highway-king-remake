@@ -1,5 +1,6 @@
 const paths = {
-  flash: '<path d="M10 6h2a6 6 0 0 1 0 12h-2c1.6-4 1.6-8 0-12zM2 8l4.5-1.2M2 12h4.5M2 16l4.5 1.2"/><path d="m16 2-3 4h3l-2 3" stroke-width="1.6"/>',
+  flash:
+    '<path d="M10 6h2a6 6 0 0 1 0 12h-2c1.6-4 1.6-8 0-12zM2 8l4.5-1.2M2 12h4.5M2 16l4.5 1.2"/><path d="m16 2-3 4h3l-2 3" stroke-width="1.6"/>',
   beam: '<path d="M11 5h1.5a7 7 0 0 1 0 14H11c2-4.6 2-9.4 0-14zM2 7h5M2 12h5M2 17h5"/>',
   hazard: '<path d="M12 3 2.5 20h19zM12 9l-4 7.5h8z"/>',
   horn: '<path d="M4 10v4l3 .5L16 19V5L7 9.5zM7 14.5 8.5 20H11l-1-4M19 8.5a5 5 0 0 1 0 7M21.4 6a8.6 8.6 0 0 1 0 12"/>',
@@ -15,10 +16,12 @@ const paths = {
   uturn: '<path d="M7 21V9a5 5 0 0 1 10 0v7m-4-4 4 4.500 4-4.500"/>',
   spin: '<path d="M20 12a8 8 0 1 1-2.600-5.900M20 3v4.500h-4.500"/>',
   fly: '<path d="M12 20V5m-5 5 5-5.500 5 5.500M4 20h3m10 0h3"/>',
-  front: '<circle cx="6" cy="17.500" r="3.500"/><circle cx="18" cy="11" r="3.500"/><path d="m6 17.500 5-6 7-.5M11 11.500 9 8h4m5 3-2-5"/>',
+  front:
+    '<circle cx="6" cy="17.500" r="3.500"/><circle cx="18" cy="11" r="3.500"/><path d="m6 17.500 5-6 7-.5M11 11.500 9 8h4m5 3-2-5"/>',
   rear: '<circle cx="6" cy="11" r="3.500"/><circle cx="18" cy="17.500" r="3.500"/><path d="m6 11 6 .5 6 6m-6-6L10 8h4m4 9.500-1.500-7"/>',
   kick: '<path d="M4 21v-6l5-4 4 4 8-2M9 11V5l4-1"/><circle cx="8.500" cy="3" r="1.500"/><path d="m19 8 2-2m-1 5h2.500"/>',
-  drone: '<path d="M9 10h6v4H9zM9 10 5.500 7M15 10l3.500-3M9 14l-3.500 3M15 14l3.500 3M2.500 7h6m7 0h6m-19 10h6m7 0h6"/>',
+  drone:
+    '<path d="M9 10h6v4H9zM9 10 5.500 7M15 10l3.500-3M9 14l-3.500 3M15 14l3.500 3M2.500 7h6m7 0h6m-19 10h6m7 0h6"/>',
   reset: '<path d="M4 4v5h5M4.500 9a8.500 8.500 0 1 1-1 5"/>',
   layout: '<path d="M4 4h7v7H4zM15 4h5v5h-5zM4 15h5v5H4zM13 13h7v7h-7z"/>',
   key: '<path d="M3 7h18v10H3zM7 10.500h.01M11 10.500h.01M15 10.500h.01M8 14h8"/>',
@@ -59,7 +62,12 @@ export const bars = `<svg viewBox="0 0 200 200" aria-hidden="true">
   <circle cx="100" cy="90" r="19" fill="#1b2226" stroke="#a4afb3" stroke-width="4"/>
   <path d="M100 90 90 80" stroke="#ff7a4a" stroke-width="3.500" stroke-linecap="round"/>
 </svg>`
-const treads = (n: number, h: number) => Array.from({ length: n }, (_, i) => `<rect x="11" y="${14 + (i * (h - 26)) / n}" width="50" height="${(h - 26) / n - 5}" rx="3" fill="url(#tread)"/>`).join("")
+const treads = (n: number, h: number) =>
+  Array.from(
+    { length: n },
+    (_, i) =>
+      `<rect x="11" y="${14 + (i * (h - 26)) / n}" width="50" height="${(h - 26) / n - 5}" rx="3" fill="url(#tread)"/>`,
+  ).join("")
 export const pedal = (tall: boolean) => {
   const h = tall ? 128 : 96
   return `<svg viewBox="0 0 72 ${h}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="plate" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e6ebec"/><stop offset=".45" stop-color="#97a2a6"/><stop offset="1" stop-color="#4a5559"/></linearGradient><linearGradient id="tread" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3a4448"/><stop offset="1" stop-color="#14191b"/></linearGradient></defs><rect x="2" y="2" width="68" height="${h - 4}" rx="13" fill="url(#plate)" stroke="#12181b" stroke-width="2"/>${treads(tall ? 7 : 5, h)}</svg>`

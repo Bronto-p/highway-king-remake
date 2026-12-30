@@ -100,7 +100,9 @@ export function onlinePanel(link: RaceLink, mode: Pane, rules: Rules) {
         `<div class="${p.slot === link.slot ? "self" : ""}"><i>${p.slot}</i><span><b>${p.slot === link.slot ? "我" : p.slot + " 号车手"}${p.slot === state.host && !state.quick ? " · 房主" : ""}</b><small>${cars[p.car].name}</small></span><em>${!p.on ? "重连中" : p.ready ? "已准备" : "未准备"}</em></div>`,
     )
     .join("")
-  const empty = `<div class="empty"><i></i><span><b>空位</b><small>等人上车</small></span></div>`.repeat((state.quick ? 2 : 3) - state.players.length)
+  const empty = `<div class="empty"><i></i><span><b>空位</b><small>等人上车</small></span></div>`.repeat(
+    (state.quick ? 2 : 3) - state.players.length,
+  )
   return sheet(
     "online",
     state.quick ? "正在匹配" : "房间",
@@ -110,7 +112,11 @@ export function onlinePanel(link: RaceLink, mode: Pane, rules: Rules) {
     state.quick
       ? plain("net-leave", "取消匹配")
       : host
-        ? primary("net-go", all ? "发车" : state.players.length < 2 ? "等朋友进来" : "等大家准备", all ? "" : "disabled")
+        ? primary(
+            "net-go",
+            all ? "发车" : state.players.length < 2 ? "等朋友进来" : "等大家准备",
+            all ? "" : "disabled",
+          )
         : primary("net-ready", self.ready ? "取消准备" : "准备"),
   )
 }

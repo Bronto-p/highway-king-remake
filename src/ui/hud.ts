@@ -20,10 +20,18 @@ export function hud(prefs: Prefs, d: Drive, online: boolean) {
     ? `<div class="wheel" data-control="wheel" role="slider" aria-label="方向盘" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><i>${moto ? bars : wheel}</i>${key("A  D")}</div>`
     : `<div class="arrows"><button type="button" data-control="left" aria-label="左转">${icon("left")}${key("A")}</button><button type="button" data-control="right" aria-label="右转">${icon("right")}${key("D")}</button></div>`
   const special = [
-    car.fly ? `<button type="button" class="act tall" data-control="fly"><b>${icon("fly")}飞行</b><u><i id="energy"></i></u>${key("F")}</button>` : "",
-    moto ? `<button type="button" class="act" data-control="front"><b>${icon("front")}翘头</b>${key("J")}</button><button type="button" class="act" data-control="rear"><b>${icon("rear")}翘尾</b>${key("K")}</button>` : "",
-    moto ? `<button type="button" class="act hot" data-action="kick"><b>${icon("kick")}出腿</b>${key("L")}</button>` : "",
-    drone ? `<button type="button" class="act hot" id="drone" data-action="drone"><b>${icon("drone")}无人机</b>${key("G")}</button>` : "",
+    car.fly
+      ? `<button type="button" class="act tall" data-control="fly"><b>${icon("fly")}飞行</b><u><i id="energy"></i></u>${key("F")}</button>`
+      : "",
+    moto
+      ? `<button type="button" class="act" data-control="front"><b>${icon("front")}翘头</b>${key("J")}</button><button type="button" class="act" data-control="rear"><b>${icon("rear")}翘尾</b>${key("K")}</button>`
+      : "",
+    moto
+      ? `<button type="button" class="act hot" data-action="kick"><b>${icon("kick")}出腿</b>${key("L")}</button>`
+      : "",
+    drone
+      ? `<button type="button" class="act hot" id="drone" data-action="drone"><b>${icon("drone")}无人机</b>${key("G")}</button>`
+      : "",
   ].join("")
   return `<section class="hud ${prefs.lefty ? "lefty" : ""} ${prefs.tips ? "" : "quiet"} ${prefs.cabin ? "cabin" : ""}" aria-label="驾驶中">
     <div class="top">

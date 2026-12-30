@@ -5,8 +5,8 @@ import { common, U } from "./light"
 // hour, zenith, horizon, haze, cloud, sun colour, sun strength, sky fill, ground fill, fill strength, night
 type Key = [number, number, number, number, number, number, number, number, number, number, number]
 const keys: Key[] = [
-  [0, 0x070d2b, 0x1b2650, 0x151e42, 0x232d58, 0x8fa6ff, 0.55, 0x5468b4, 0x2a3252, 1.75, 1],
-  [4.6, 0x0c1438, 0x2b3565, 0x222b56, 0x303a68, 0x8fa6ff, 0.5, 0x5c6fb8, 0x2c3455, 1.75, 1],
+  [0, 0x070d2b, 0x1b2650, 0x151e42, 0x232d58, 0xb4c2f2, 0.5, 0x7682ae, 0x343a50, 1.42, 1],
+  [4.6, 0x0c1438, 0x2b3565, 0x222b56, 0x303a68, 0xb4c2f2, 0.48, 0x7a86b2, 0x363c52, 1.42, 1],
   [6, 0x3d5c9c, 0xffa679, 0xd99c8f, 0xffb493, 0xff9c5e, 1.6, 0xa7a9d6, 0x54433f, 1.5, 0.45],
   [7.4, 0x3f86cc, 0xffdcab, 0xe5d2bd, 0xfff0da, 0xffd29a, 3, 0xb9d0ee, 0x7a6a54, 1.65, 0],
   [10, 0x2f7fd0, 0xb9dcf0, 0xb7d6e6, 0xffffff, 0xfff1d6, 3.5, 0xc2dcf6, 0x84775c, 1.75, 0],
@@ -14,8 +14,8 @@ const keys: Key[] = [
   [16.8, 0x3b7cc0, 0xffe0ab, 0xe3cdab, 0xfff0d2, 0xffd08a, 3.2, 0xbccbe6, 0x82694b, 1.6, 0],
   [18.4, 0x374b8e, 0xff9a6c, 0xc88782, 0xf79a83, 0xff8b4a, 2.3, 0xa294c6, 0x5b4242, 1.5, 0.35],
   [19.4, 0x1f2a62, 0xc9707a, 0x7a5a7c, 0x8c6082, 0xff7c5c, 0.9, 0x8480c4, 0x453c50, 1.6, 0.85],
-  [20.6, 0x0a1132, 0x25305f, 0x1c2650, 0x2b3563, 0x8fa6ff, 0.5, 0x5a6cb6, 0x2b3354, 1.75, 1],
-  [24, 0x070d2b, 0x1b2650, 0x151e42, 0x232d58, 0x8fa6ff, 0.55, 0x5468b4, 0x2a3252, 1.75, 1],
+  [20.6, 0x0a1132, 0x25305f, 0x1c2650, 0x2b3563, 0xb4c2f2, 0.48, 0x7884b0, 0x353b51, 1.42, 1],
+  [24, 0x070d2b, 0x1b2650, 0x151e42, 0x232d58, 0xb4c2f2, 0.5, 0x7682ae, 0x343a50, 1.42, 1],
 ]
 const tone = (k: Key, i: number) => new T.Color(k[i])
 const palettes = keys.map((k) => ({
@@ -219,7 +219,8 @@ export class Atmosphere {
     U.uWet.value = wet
     U.uCover.value = 0.42 + wet * 0.58
     const dark = 1 - night * 0.82
-    const cover = (c: T.Color, target: T.Color, k: number) => c.lerp(this.tmp.copy(target).multiplyScalar(dark), wet * k)
+    const cover = (c: T.Color, target: T.Color, k: number) =>
+      c.lerp(this.tmp.copy(target).multiplyScalar(dark), wet * k)
     cover(U.uZenith.value.lerpColors(a.zenith, b.zenith, t), storm.deep, 0.85)
     cover(U.uHorizon.value.lerpColors(a.horizon, b.horizon, t), storm.day, 0.8)
     cover(U.uHaze.value.lerpColors(a.haze, b.haze, t), storm.day, 0.8)

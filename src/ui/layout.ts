@@ -3,7 +3,8 @@ import { clamp } from "../game/road"
 type Spot = { x: number; y: number; k: number }
 type Saved = Record<string, Spot>
 const store = "new_king_layout_v1"
-const shape = (stage: HTMLElement) => (stage.clientWidth > stage.clientHeight ? "wide" : stage.clientHeight < 520 ? "half" : "tall")
+const shape = (stage: HTMLElement) =>
+  stage.clientWidth > stage.clientHeight ? "wide" : stage.clientHeight < 520 ? "half" : "tall"
 function read(): Record<string, Saved> {
   try {
     const raw = JSON.parse(localStorage.getItem(store) ?? "{}")
@@ -12,7 +13,8 @@ function read(): Record<string, Saved> {
     return {}
   }
 }
-const ok = (n: unknown, limit: number) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= limit
+const ok = (n: unknown, limit: number) =>
+  typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= limit
 // Offsets are stored in percent of the screen, separately for each screen shape.
 export function applyLayout(stage: HTMLElement) {
   const saved = read()[shape(stage)] ?? {}
@@ -107,7 +109,8 @@ export class LayoutEditor {
       },
       { signal },
     )
-    for (const name of ["pointerup", "pointercancel"] as const) window.addEventListener(name, () => (this.grab = undefined), { signal })
+    for (const name of ["pointerup", "pointercancel"] as const)
+      window.addEventListener(name, () => (this.grab = undefined), { signal })
     for (const name of ["click", "touchstart"] as const)
       stage.addEventListener(
         name,

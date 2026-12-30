@@ -49,7 +49,17 @@ export const EXIT = {
   lane: 8.9,
 }
 export type Biome =
-  "wind" | "sakura" | "industry" | "airport" | "twin" | "causeway" | "maple" | "redwood" | "city" | "snow" | "desert"
+  | "wind"
+  | "sakura"
+  | "industry"
+  | "airport"
+  | "twin"
+  | "causeway"
+  | "maple"
+  | "redwood"
+  | "city"
+  | "snow"
+  | "desert"
 export const biomes: { id: Biome; name: string; en: string }[] = [
   { id: "wind", name: "风车原野", en: "WINDMILL PLAINS" },
   { id: "sakura", name: "樱落长街", en: "SAKURA DRIVE" },
@@ -85,7 +95,8 @@ export class Route {
     const step = [1, 2, 3, 4, 5, 6, 7, 9, 10][Math.floor(hash(this.seed, 77) * 9)]
     let index = (Math.floor(hash(this.seed, 5) * n) + (segment - lap * n) * step + lap * 3) % n
     index = (index + n) % n
-    const before = this.chosen.get(segment - 1) ?? (segment === 1 && this.first ? biomeIndex(this.first) : -1)
+    const before =
+      this.chosen.get(segment - 1) ?? (segment === 1 && this.first ? biomeIndex(this.first) : -1)
     return index === before ? (index + 1) % n : index
   }
   exitOf(segment: number): number {

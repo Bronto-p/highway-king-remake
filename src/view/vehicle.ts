@@ -6,7 +6,23 @@ import type { Melon, Mission } from "../game/story"
 import type { Contacts, Effects } from "./effects"
 import { Glows, lit, U } from "./light"
 import { canvasMap, MeshBatch } from "./mesh"
-import { build, cargo, CRATE, fanBlades, fanWing, join, melon, outfit, propeller, quadcopter, rider, tones, trafficModel, wheelInto, type Rig } from "./models"
+import {
+  build,
+  cargo,
+  CRATE,
+  fanBlades,
+  fanWing,
+  join,
+  melon,
+  outfit,
+  propeller,
+  quadcopter,
+  rider,
+  tones,
+  trafficModel,
+  wheelInto,
+  type Rig,
+} from "./models"
 
 export type Pose = {
   s: number
@@ -131,7 +147,11 @@ export class PlayerCar {
       for (let layer = 0; layer < 2; layer++)
         for (let j = 0; j < (layer ? 4 : 5) && n < 40; j++)
           for (let i = 0; i < (layer ? 4 : 5) && n < 40; i++) {
-            o.position.set((i - (layer ? 1.5 : 2)) * 0.46, CRATE.y + 0.27 + layer * 0.4, CRATE.front + 0.5 + (j + layer * 0.5) * 1.15 + hash(n) * 0.3)
+            o.position.set(
+              (i - (layer ? 1.5 : 2)) * 0.46,
+              CRATE.y + 0.27 + layer * 0.4,
+              CRATE.front + 0.5 + (j + layer * 0.5) * 1.15 + hash(n) * 0.3,
+            )
             o.rotation.set(hash(n, 1) * 6, hash(n, 2) * 6, 0)
             o.scale.setScalar(0.92 + hash(n, 3) * 0.3)
             o.updateMatrix()
@@ -159,7 +179,8 @@ export class PlayerCar {
     this.tint = color
     const c = new T.Color(color),
       a = this.shell.geometry.getAttribute("color") as T.BufferAttribute
-    for (let i = 0; i < a.count; i++) a.setXYZ(i, this.base[i * 3] * c.r, this.base[i * 3 + 1] * c.g, this.base[i * 3 + 2] * c.b)
+    for (let i = 0; i < a.count; i++)
+      a.setXYZ(i, this.base[i * 3] * c.r, this.base[i * 3 + 1] * c.g, this.base[i * 3 + 2] * c.b)
     a.needsUpdate = true
   }
   show(on: boolean) {
@@ -180,14 +201,32 @@ export class PlayerCar {
     this.root.rotation.set(tilt + clamp(d.vy * 0.022, -0.17, 0.2) * Number(d.y > 0.15), heading, 0, "YXZ")
     const pace = Math.abs(d.speed),
       moto = this.id === "moto"
-    this.roll = damp(this.roll, moto ? -clamp(d.steer * pace * 0.035, -0.62, 0.62) : d.steer * clamp(pace / 22) * (d.flying ? -0.3 : this.id === "truck" ? 0.055 : 0.05), 9, dt)
-    this.squat = damp(this.squat, d.braking && pace > 1.5 ? -0.028 : d.throttle * 0.016 * clamp(1.4 - pace / 40), 7, dt)
+    this.roll = damp(
+      this.roll,
+      moto
+        ? -clamp(d.steer * pace * 0.035, -0.62, 0.62)
+        : d.steer * clamp(pace / 22) * (d.flying ? -0.3 : this.id === "truck" ? 0.055 : 0.05),
+      9,
+      dt,
+    )
+    this.squat = damp(
+      this.squat,
+      d.braking && pace > 1.5 ? -0.028 : d.throttle * 0.016 * clamp(1.4 - pace / 40),
+      7,
+      dt,
+    )
     this.model.rotation.z = this.roll
     const lift = moto ? d.pitch : 0
     // A motorcycle pivots on whichever wheel is still on the road.
     const pivot = lift > 0 ? 0.7 : -0.72
     this.model.rotation.x = lift + this.squat * (moto ? 0.4 : 1)
-    this.model.position.set(0, moto ? pivot * Math.sin(lift) + 0.32 * (1 - Math.cos(lift)) : Math.sin(d.s * 1.4) * clamp(pace / 30) * 0.007, moto ? pivot * (1 - Math.cos(lift)) : 0)
+    this.model.position.set(
+      0,
+      moto
+        ? pivot * Math.sin(lift) + 0.32 * (1 - Math.cos(lift))
+        : Math.sin(d.s * 1.4) * clamp(pace / 30) * 0.007,
+      moto ? pivot * (1 - Math.cos(lift)) : 0,
+    )
     this.spin = (this.spin - (d.speed * dt) / this.rig.wheel.r) % (Math.PI * 2)
     const steered = display ? 0.35 : -d.steer * (0.42 - clamp(pace / 60) * 0.26)
     this.wheels.forEach((m) => {
@@ -212,18 +251,35 @@ export class PlayerCar {
       w.blades.rotation.y += dt * (d.flying ? 46 : 9) * (i ? 1 : -1)
     })
     this.rear.color.setScalar(d.braking ? 3.2 : 1 + U.uNight.value * 0.5)
-    contacts.add(this.root.position.x, ground, -d.s, heading, tilt, this.spec.width * (moto ? 1.9 : 1.55), this.spec.length * 1.32, d.y)
+    contacts.add(
+      this.root.position.x,
+      ground,
+      -d.s,
+      heading,
+      tilt,
+      this.spec.width * (moto ? 1.9 : 1.55),
+      this.spec.length * 1.32,
+      d.y,
+    )
     if (!this.root.visible) return
     this.root.updateMatrixWorld()
     const night = U.uNight.value
     const lampOn = night > 0.25 || d.beam || d.flash > 0 || U.uWet.value > 0.4
-    const glow = (p: readonly [number, number, number], size: number, tone: T.Color, power: number, stretch = 1) => {
+    const glow = (
+      p: readonly [number, number, number],
+      size: number,
+      tone: T.Color,
+      power: number,
+      stretch = 1,
+    ) => {
       spot.set(...p).applyMatrix4(this.model.matrixWorld)
       glows.add(spot.x, spot.y, spot.z, size, tone, power, stretch)
     }
-    for (const p of this.rig.tail) glow(p, d.braking ? 0.62 : 0.4, red, d.braking ? 1.35 : lampOn ? 0.55 : 0.0, 0.72)
+    for (const p of this.rig.tail)
+      glow(p, d.braking ? 0.62 : 0.4, red, d.braking ? 1.35 : lampOn ? 0.55 : 0.0, 0.72)
     if (d.gear === "R") glow(this.rig.tail[0], 0.36, white, 0.8)
-    if (lampOn) for (const p of this.rig.head) glow(p, d.beam || d.flash % 0.3 > 0.15 ? 0.8 : 0.5, white, 0.75)
+    if (lampOn)
+      for (const p of this.rig.head) glow(p, d.beam || d.flash % 0.3 > 0.15 ? 0.8 : 0.5, white, 0.75)
     if (blinkOn(d.elapsed)) {
       const half = this.spec.width / 2,
         back = this.spec.length / 2
@@ -236,7 +292,8 @@ export class PlayerCar {
         if (d.flying) glow([s * 1.86, 0.5, 0.2], 0.5, jet, 0.5, 1)
         glow([s * 0.55, 0.72, 2.52], 0.42 + 0.06 * Math.sin(d.elapsed * 50), jet, d.flying ? 1.6 : 0.4)
       }
-    if (night > 0.2 && U.uWet.value > 0.3) for (const p of this.rig.tail) glow([p[0], 0.04, p[2] + 1.4], 0.5, red, d.braking ? 0.7 : 0.3, 1.8)
+    if (night > 0.2 && U.uWet.value > 0.3)
+      for (const p of this.rig.tail) glow([p[0], 0.04, p[2] + 1.4], 0.5, red, d.braking ? 0.7 : 0.3, 1.8)
   }
 }
 
@@ -268,7 +325,15 @@ export class TrafficView {
     m.setColorAt(i, tones[tone % tones.length])
     this.count[kind]++
   }
-  update(cars: readonly Traffic[], s: number, dt: number, glows: Glows, contacts: Contacts, clock: number, twin: (s: number) => boolean) {
+  update(
+    cars: readonly Traffic[],
+    s: number,
+    dt: number,
+    glows: Glows,
+    contacts: Contacts,
+    clock: number,
+    twin: (s: number) => boolean,
+  ) {
     this.time += dt
     this.count.fill(0)
     const night = U.uNight.value,
@@ -286,41 +351,78 @@ export class TrafficView {
         // Tumbling arc with one bounce.
         const p = v.power,
           air = 1.15 * p
-        const height = t < air ? 8.2 * p * t * (1 - t / air) * 1.25 : 1.4 * Math.abs(Math.sin((t - air) * 4)) * Math.max(0, 1 - (t - air))
-        o.position.set(x + v.dir * p * t * (10 - 1.6 * t), ground + height + k.h * 0.15 * Math.min(1, t * 3), -v.s)
+        const height =
+          t < air
+            ? 8.2 * p * t * (1 - t / air) * 1.25
+            : 1.4 * Math.abs(Math.sin((t - air) * 4)) * Math.max(0, 1 - (t - air))
+        o.position.set(
+          x + v.dir * p * t * (10 - 1.6 * t),
+          ground + height + k.h * 0.15 * Math.min(1, t * 3),
+          -v.s,
+        )
         o.rotation.set(slope + t * 3.3 * p, yaw(v.s) - v.dir * t * 2.7, -v.dir * t * 4.6 * p)
         o.scale.setScalar(1 - smooth(2, 2.4, t))
       } else {
         const steer = v.kind === 9 ? clamp(v.dir * 0.07, -0.5, 0.5) : 0
-        const drift = v.blink && Math.abs(v.x - [-4.4, 0, 4.4][v.lane]) > 0.1 ? Math.sign([-4.4, 0, 4.4][v.lane] - v.x) * 0.05 : 0
+        const drift =
+          v.blink && Math.abs(v.x - [-4.4, 0, 4.4][v.lane]) > 0.1
+            ? Math.sign([-4.4, 0, 4.4][v.lane] - v.x) * 0.05
+            : 0
         o.position.set(x, ground, -v.s)
         o.rotation.set(slope - (v.brake ? 0.012 : 0), yaw(v.s) - drift, -steer)
         o.scale.setScalar(1)
       }
       this.put(v.kind, v.tone)
       if (v.kind === 8) continue
-      contacts.add(o.position.x, ground, -v.s, o.rotation.y, slope, k.w * 1.5, k.l * 1.28, t ? o.position.y - ground : 0)
+      contacts.add(
+        o.position.x,
+        ground,
+        -v.s,
+        o.rotation.y,
+        slope,
+        k.w * 1.5,
+        k.l * 1.28,
+        t ? o.position.y - ground : 0,
+      )
       if (t > 0.6) continue
       const tail = [0.76, 0.78, 0.92, 1, 0.82, 0.82, 1.2, 0.35, 0, 0.86][v.kind],
         half = v.kind === 9 ? 0 : k.w / 2 - 0.2
       const c = Math.cos(o.rotation.y),
         sn = Math.sin(o.rotation.y)
-      const lamp = (side: number, y: number, z: number, size: number, tone: T.Color, power: number, stretch = 1) =>
-        glows.add(o.position.x + side * c + z * sn, ground + y, o.position.z - side * sn + z * c, size, tone, power, stretch)
+      const lamp = (
+        side: number,
+        y: number,
+        z: number,
+        size: number,
+        tone: T.Color,
+        power: number,
+        stretch = 1,
+      ) =>
+        glows.add(
+          o.position.x + side * c + z * sn,
+          ground + y,
+          o.position.z - side * sn + z * c,
+          size,
+          tone,
+          power,
+          stretch,
+        )
       const back = k.l / 2 + 0.06
       if (gap > -8 && (v.brake || dim > 0.2))
         for (const side of half ? [-half, half] : [0]) {
           lamp(side, tail, back, v.brake ? 0.55 : 0.36, red, v.brake ? 1.2 : 0.55 * dim, 0.75)
           if (U.uWet.value > 0.4) lamp(side, 0.05, back + 1.2, 0.42, red, 0.35, 1.9)
         }
-      if (gap < 12 && dim > 0.2) for (const side of half ? [-half, half] : [0]) lamp(side, 0.75, -back, 0.75, white, 0.95 * dim)
-      if (v.blink && blinkOn(this.time + v.id * 0.13)) for (const z of [-back, back]) lamp(v.blink * (k.w / 2), tail, z, 0.4, amber, 1.3)
+      if (gap < 12 && dim > 0.2)
+        for (const side of half ? [-half, half] : [0]) lamp(side, 0.75, -back, 0.75, white, 0.95 * dim)
+      if (v.blink && blinkOn(this.time + v.id * 0.13))
+        for (const z of [-back, back]) lamp(v.blink * (k.w / 2), tail, z, 0.4, amber, 1.3)
     }
     // The opposite carriageway is scenery, so it only needs a clock.
     for (let i = 0; i < 20; i++) {
       const speed = 27 + (i % 3) * 3,
         span = 640
-      const at = s - 120 + ((((i * 137.3 + 40 * hash(i)) - speed * clock - (s - 120)) % span) + span) % span
+      const at = s - 120 + ((((i * 137.3 + 40 * hash(i) - speed * clock - (s - 120)) % span) + span) % span)
       if (!twin(at)) continue
       const kind = [0, 1, 2, 4, 0, 3, 5, 1, 6, 2][i % 10],
         lane = -16.1 - (i % 3) * 4.1
@@ -330,7 +432,15 @@ export class TrafficView {
       this.put(kind, i * 5)
       contacts.add(o.position.x, roadY(at), -at, o.rotation.y, 0, kinds[kind].w * 1.5, kinds[kind].l * 1.25)
       if (dim > 0.2 && at > s - 10)
-        for (const side of [-0.7, 0.7]) glows.add(o.position.x + side, roadY(at) + 0.78, -at + kinds[kind].l / 2 + 0.1, 0.9, white, 1.05 * dim)
+        for (const side of [-0.7, 0.7])
+          glows.add(
+            o.position.x + side,
+            roadY(at) + 0.78,
+            -at + kinds[kind].l / 2 + 0.1,
+            0.9,
+            white,
+            1.05 * dim,
+          )
     }
     o.rotation.order = "XYZ"
     o.scale.setScalar(1)
@@ -354,7 +464,11 @@ export class StoryProps {
   constructor(scene: T.Scene) {
     this.melons = new T.InstancedMesh(melon(), plain, 40)
     this.melons.castShadow = true
-    this.rings = new T.InstancedMesh(new T.TorusGeometry(1.75, 0.13, 8, 36), new T.MeshBasicMaterial({ color: 0xffffff }), 22)
+    this.rings = new T.InstancedMesh(
+      new T.TorusGeometry(1.75, 0.13, 8, 36),
+      new T.MeshBasicMaterial({ color: 0xffffff }),
+      22,
+    )
     this.rings.setColorAt(0, this.tone)
     for (const m of [this.melons, this.rings]) {
       m.frustumCulled = false
@@ -374,7 +488,14 @@ export class StoryProps {
     this.drone.visible = false
     scene.add(this.drone)
   }
-  update(mission: Mission | undefined, s: number, dt: number, glows: Glows, contacts: Contacts, fx: Effects) {
+  update(
+    mission: Mission | undefined,
+    s: number,
+    dt: number,
+    glows: Glows,
+    contacts: Contacts,
+    fx: Effects,
+  ) {
     const loose: Melon[] = mission?.melons ?? []
     this.melons.count = Math.min(40, loose.length)
     loose.slice(0, 40).forEach((m, i) => {
@@ -404,7 +525,10 @@ export class StoryProps {
       o.scale.setScalar(r.state === 1 ? 1.12 : 1)
       o.updateMatrix()
       this.rings.setMatrixAt(n, o.matrix)
-      this.rings.setColorAt(n++, this.tone.setHex(r.state === 1 ? 0x66ffb0 : r.state === 2 ? 0x55617a : 0xffc25a))
+      this.rings.setColorAt(
+        n++,
+        this.tone.setHex(r.state === 1 ? 0x66ffb0 : r.state === 2 ? 0x55617a : 0xffc25a),
+      )
       if (!r.state) glows.add(o.position.x, o.position.y, o.position.z, 2.7, amber, 0.35)
     }
     this.rings.count = n
@@ -417,7 +541,9 @@ export class Bubble {
   private readonly sprite: T.Sprite
   private life = 0
   constructor(scene: T.Scene) {
-    this.sprite = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false }))
+    this.sprite = new T.Sprite(
+      new T.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false }),
+    )
     this.sprite.visible = false
     this.sprite.renderOrder = 9
     scene.add(this.sprite)

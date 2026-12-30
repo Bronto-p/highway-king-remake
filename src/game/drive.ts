@@ -1,4 +1,20 @@
-import { clamp, damp, EDGE, EXIT, exitOffset, exitOpen, hash, LANES, localS, rng, Route, SEGMENT, segmentOf, smooth, type Biome } from "./road"
+import {
+  clamp,
+  damp,
+  EDGE,
+  EXIT,
+  exitOffset,
+  exitOpen,
+  hash,
+  LANES,
+  localS,
+  rng,
+  Route,
+  SEGMENT,
+  segmentOf,
+  smooth,
+  type Biome,
+} from "./road"
 import { cars, type Car } from "./cars"
 import type { Mode } from "./modes"
 import type { Mission } from "./story"
@@ -23,9 +39,35 @@ export const neutral = (): Controls => ({
   rear: false,
 })
 export type Command =
-  "P" | "R" | "N" | "D" | "uturn" | "spin" | "kick" | "horn" | "flash" | "beam" | "hazard" | "left" | "right" | "reset"
+  | "P"
+  | "R"
+  | "N"
+  | "D"
+  | "uturn"
+  | "spin"
+  | "kick"
+  | "horn"
+  | "flash"
+  | "beam"
+  | "hazard"
+  | "left"
+  | "right"
+  | "reset"
 export const commands: Command[] = [
-  "P", "R", "N", "D", "uturn", "spin", "kick", "horn", "flash", "beam", "hazard", "left", "right", "reset",
+  "P",
+  "R",
+  "N",
+  "D",
+  "uturn",
+  "spin",
+  "kick",
+  "horn",
+  "flash",
+  "beam",
+  "hazard",
+  "left",
+  "right",
+  "reset",
 ]
 
 // width, length, roof height, mass, relative frequency
@@ -259,8 +301,24 @@ export class Drive {
   }
   private blank(id: number): Traffic {
     return {
-      id, image: 0, kind: 0, tone: 0, x: 0, s: 0, lane: 0, speed: 0, cruise: 0, brake: false, blink: 0,
-      wait: 0, stun: 0, touched: false, passed: false, hit: 0, dir: 0, power: 1,
+      id,
+      image: 0,
+      kind: 0,
+      tone: 0,
+      x: 0,
+      s: 0,
+      lane: 0,
+      speed: 0,
+      cruise: 0,
+      brake: false,
+      blink: 0,
+      wait: 0,
+      stun: 0,
+      touched: false,
+      passed: false,
+      hit: 0,
+      dir: 0,
+      power: 1,
     }
   }
   private syncSky() {
@@ -294,10 +352,14 @@ export class Drive {
       this.traffic.push(v)
       // Clear its lane instead of letting the scripted queue overlap it.
       for (const o of this.traffic)
-        if (o !== v && o.lane === 2 && Math.abs(((o.wait - v.wait + PERIOD * 1.5) % PERIOD) - PERIOD / 2) < 17)
+        if (
+          o !== v &&
+          o.lane === 2 &&
+          Math.abs(((o.wait - v.wait + PERIOD * 1.5) % PERIOD) - PERIOD / 2) < 17
+        )
           o.wait = -9999
     }
-    for (let i = this.traffic.length; i--; ) if (this.traffic[i].wait === -9999) this.traffic.splice(i, 1)
+    for (let i = this.traffic.length; i--;) if (this.traffic[i].wait === -9999) this.traffic.splice(i, 1)
     this.runScript()
   }
   runScript() {
@@ -327,7 +389,10 @@ export class Drive {
     v.s = at
     for (let tries = 0; tries < 24; tries++) {
       const clash = this.traffic.find(
-        (o) => o !== v && o.lane === v.lane && Math.abs(o.s - v.s) < (kinds[o.kind].l + kinds[v.kind].l) / 2 + 13,
+        (o) =>
+          o !== v &&
+          o.lane === v.lane &&
+          Math.abs(o.s - v.s) < (kinds[o.kind].l + kinds[v.kind].l) / 2 + 13,
       )
       if (!clash) break
       if (tries % 3 === 2) v.s += at < this.s ? -16 : 16
@@ -362,7 +427,10 @@ export class Drive {
       if (o === v || o.hit || Math.abs(o.x - LANES[lane]) > 2.6) continue
       const gap = o.s - v.s,
         room = half + kinds[o.kind].l / 2
-      if (gap > -room - 7 - Math.max(0, o.speed - v.speed) * 1.6 && gap < room + 9 + Math.max(0, v.speed - o.speed) * 2)
+      if (
+        gap > -room - 7 - Math.max(0, o.speed - v.speed) * 1.6 &&
+        gap < room + 9 + Math.max(0, v.speed - o.speed) * 2
+      )
         return false
     }
     const gap = this.s - v.s,
@@ -414,7 +482,12 @@ export class Drive {
         break
       }
       const ahead = this.s - v.s
-      if (!this.branch && ahead > 0 && this.y < 1.4 && Math.abs(this.x - v.x) < (player.width + kinds[v.kind].w) / 2 + 0.2) {
+      if (
+        !this.branch &&
+        ahead > 0 &&
+        this.y < 1.4 &&
+        Math.abs(this.x - v.x) < (player.width + kinds[v.kind].w) / 2 + 0.2
+      ) {
         const g = ahead - half - player.length / 2
         if (g < gap) {
           gap = g
@@ -460,7 +533,11 @@ export class Drive {
       if (mega && local > 120 && local < EXIT.open - 120) this.spawn(SUPER, this.s + 380, 2, 0)
       else {
         const v = this.spawn(RAMP, this.s + 300, Math.floor(this.rand() * 3), 13)
-        for (let i = 0; i < 12 && this.traffic.some((o) => o !== v && o.lane === v.lane && Math.abs(o.s - v.s) < 22); i++)
+        for (
+          let i = 0;
+          i < 12 && this.traffic.some((o) => o !== v && o.lane === v.lane && Math.abs(o.s - v.s) < 22);
+          i++
+        )
           v.s += 9
       }
     }
@@ -475,11 +552,7 @@ export class Drive {
       case "N":
       case "D":
         if (c === this.gear) return
-        if (
-          (c === "P" && v > 1.2) ||
-          (c === "R" && this.speed > 2.2) ||
-          (c === "D" && this.speed < -2.2)
-        ) {
+        if ((c === "P" && v > 1.2) || (c === "R" && this.speed > 2.2) || (c === "D" && this.speed < -2.2)) {
           this.events.push("refuse")
           return
         }
@@ -488,7 +561,13 @@ export class Drive {
         return
       case "uturn":
         if (!this.canTurn) return
-        this.trick = { kind: "uturn", t: 0, from: this.theta, v: this.speed, dir: this.x * this.facing > 0 ? -1 : 1 }
+        this.trick = {
+          kind: "uturn",
+          t: 0,
+          from: this.theta,
+          v: this.speed,
+          dir: this.x * this.facing > 0 ? -1 : 1,
+        }
         this.started = true
         this.events.push("uturn")
         return
@@ -529,7 +608,14 @@ export class Drive {
     }
   }
   get canTurn() {
-    return !this.trick && !this.branch && this.y < 0.1 && Math.abs(this.speed) < 13 && !this.result && !this.autopilot
+    return (
+      !this.trick &&
+      !this.branch &&
+      this.y < 0.1 &&
+      Math.abs(this.speed) < 13 &&
+      !this.result &&
+      !this.autopilot
+    )
   }
   get canSpin() {
     return !this.trick && !this.branch && this.speed > 9 && !this.result && !this.autopilot
@@ -607,7 +693,7 @@ export class Drive {
   }
   private hurt(amount: number) {
     if (this.config.smash || this.config.mode === "story") return // stories have their own stakes
-    this.damage = Math.min(100, this.damage + Math.max(1, Math.round(amount / this.config.car.armor)))
+    this.damage = Math.min(100, this.damage + clamp(Math.round(amount / this.config.car.armor), 1, 45))
   }
   // ---- Simulation --------------------------------------------------------
   step(raw: Controls, dt = STEP) {
@@ -653,7 +739,13 @@ export class Drive {
     const boost = this.config.smash ? 1.45 : 1
     let a = 0
     if (drive && pace < 1)
-      a = drive * this.throttle * car.power * boost * Math.pow(1 - pace, 0.62) * (1 + 0.5 * smooth(6, 0, Math.abs(this.speed)))
+      a =
+        drive *
+        this.throttle *
+        car.power *
+        boost *
+        Math.pow(1 - pace, 0.62) *
+        (1 + 0.5 * smooth(6, 0, Math.abs(this.speed)))
     const roll = (0.32 + 0.0011 * this.speed ** 2) * (ground ? 1 : 0.4)
     const stopping = this.braking && ground ? car.brake * Math.min(1, 0.6 + grip * 0.4) : 0
     const resist = (roll + stopping + (pace > 1 ? 6 : 0)) * dt
@@ -677,7 +769,9 @@ export class Drive {
       this.theta = k.from + k.dir * ease * (k.kind === "uturn" ? Math.PI : 2 * Math.PI)
       const keep = k.kind === "uturn" ? 1 - smooth(0, 0.8, u) : 1 - 0.12 * u
       along = Math.cos(k.from) * k.v * keep
-      across = this.steer * (k.kind === "spin" ? 3.2 : 0.5) + (k.kind === "uturn" ? -Math.sign(this.x || 1) * 1.4 * Math.sin(u * Math.PI) : 0)
+      across =
+        this.steer * (k.kind === "spin" ? 3.2 : 0.5) +
+        (k.kind === "uturn" ? -Math.sign(this.x || 1) * 1.4 * Math.sin(u * Math.PI) : 0)
       this.speed = k.v * keep
       if (u >= 1) {
         if (k.kind === "uturn") {
@@ -828,7 +922,8 @@ export class Drive {
       }
     if (this.y > floor || this.vy > 0 || this.flying) {
       this.airborne += dt
-      if (!this.flying) this.vy = Math.max(car.fly ? -2.7 : -26, this.vy - (car.fly && this.vy < 0 ? 5 : 15) * dt)
+      if (!this.flying)
+        this.vy = Math.max(car.fly ? -2.7 : -26, this.vy - (car.fly && this.vy < 0 ? 5 : 15) * dt)
       this.y += this.vy * dt
       if (this.y <= floor) {
         this.y = floor
@@ -852,7 +947,8 @@ export class Drive {
       this.pitch -= (this.pitch > -0.38 ? 1.3 : 0.36) * dt
       this.speed -= Math.min(speed, 3.5 * dt)
       if (this.pitch < -0.25) this.wheelie += speed * dt
-    } else this.pitch = this.pitch > 0 ? Math.max(0, this.pitch - 1.7 * dt) : Math.min(0, this.pitch + 1.7 * dt)
+    } else
+      this.pitch = this.pitch > 0 ? Math.max(0, this.pitch - 1.7 * dt) : Math.min(0, this.pitch + 1.7 * dt)
     if (this.pitch > 1.02 || this.pitch < -0.86) this.fall()
   }
   private collide(dt: number) {
@@ -890,14 +986,16 @@ export class Drive {
         const lateral = Math.abs(this.vx)
         if (smash && v.kind !== SUPER && (Math.abs(rel) > 1.5 || lateral > 0.5 || spinning)) {
           this.knock(v, dir, clamp(0.75 + Math.abs(rel) / 40 + lateral / 14, 0.75, 1.7))
-          this.speed *= 1 - 0.09 * Math.min(2.4, k.m) * (1 / (0.6 + car.mass)) * (Math.abs(rel) > 5 ? 1 : 0.3)
+          this.speed *=
+            1 - 0.09 * Math.min(2.4, k.m) * (1 / (0.6 + car.mass)) * (Math.abs(rel) > 5 ? 1 : 0.3)
           this.addSmash()
           continue
         }
         if (side) {
           this.x = v.x - dir * reachX
           this.vx = -dir * Math.min(2.6, 0.8 + lateral * 0.6)
-          if (!this.online && k.m < 20) v.x = clamp(v.x + dir * 0.25 * Math.min(1.5, car.mass / k.m), -6.1, 6.1)
+          if (!this.online && k.m < 20)
+            v.x = clamp(v.x + dir * 0.25 * Math.min(1.5, car.mass / k.m), -6.1, 6.1)
           if (this.invulnerable <= 0 && (lateral > 0.7 || Math.abs(rel) > 5)) {
             this.impacts++
             this.invulnerable = 0.7
@@ -916,7 +1014,10 @@ export class Drive {
           const shared = (car.mass * world + k.m * v.speed) / total
           const mine = shared - 0.18 * (k.m / total) * rel
           if (!this.online) v.speed = Math.max(0, shared + 0.18 * (car.mass / total) * rel)
-          this.speed = mine * Math.cos(this.theta) > 0 || Math.abs(mine) > 1 ? mine * Math.sign(Math.cos(this.theta)) : 0
+          this.speed =
+            mine * Math.cos(this.theta) > 0 || Math.abs(mine) > 1
+              ? mine * Math.sign(Math.cos(this.theta))
+              : 0
           if (this.invulnerable <= 0 && Math.abs(rel) > 1.6) {
             this.impacts++
             this.invulnerable = 0.8
@@ -929,7 +1030,14 @@ export class Drive {
         }
         continue
       }
-      if (!v.passed && v.kind < RAMP && gap < -reachS && gap > -reachS - 12 && this.speed > v.speed && this.facing > 0) {
+      if (
+        !v.passed &&
+        v.kind < RAMP &&
+        gap < -reachS &&
+        gap > -reachS - 12 &&
+        this.speed > v.speed &&
+        this.facing > 0
+      ) {
         v.passed = true
         if (!v.touched && this.y < 2) {
           this.passes++

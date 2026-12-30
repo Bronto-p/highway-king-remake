@@ -1,14 +1,38 @@
 import type { Drive, DriveEvent } from "./drive"
 import { clamp, mix } from "./road"
 
-type Voice = { idle: number; red: number; gears: number[]; tone: number; body: number; gain: number; rasp: number }
+type Voice = {
+  idle: number
+  red: number
+  gears: number[]
+  tone: number
+  body: number
+  gain: number
+  rasp: number
+}
 // Firing frequency from idle to the red line, gear tops in m/s, then the colour of the exhaust.
 const voices: Record<string, Voice> = {
   sedan: { idle: 27, red: 128, gears: [11, 20, 31, 44, 62], tone: 520, body: 0.75, gain: 0.2, rasp: 0.25 },
-  moto: { idle: 42, red: 265, gears: [15, 25, 36, 48, 60, 76], tone: 1150, body: 0.42, gain: 0.15, rasp: 0.6 },
+  moto: {
+    idle: 42,
+    red: 265,
+    gears: [15, 25, 36, 48, 60, 76],
+    tone: 1150,
+    body: 0.42,
+    gain: 0.15,
+    rasp: 0.6,
+  },
   truck: { idle: 19, red: 62, gears: [5, 9, 14, 20, 28, 42], tone: 330, body: 1, gain: 0.28, rasp: 0.35 },
   sky: { idle: 46, red: 170, gears: [70], tone: 700, body: 0.35, gain: 0.13, rasp: 0.1 },
-  aurora: { idle: 34, red: 215, gears: [18, 32, 46, 60, 84], tone: 1050, body: 0.65, gain: 0.2, rasp: 0.55 },
+  aurora: {
+    idle: 34,
+    red: 215,
+    gears: [18, 32, 46, 60, 84],
+    tone: 1050,
+    body: 0.65,
+    gain: 0.2,
+    rasp: 0.55,
+  },
   rally: { idle: 33, red: 190, gears: [13, 23, 34, 46, 70], tone: 900, body: 0.7, gain: 0.2, rasp: 0.5 },
   haul: { idle: 23, red: 104, gears: [9, 17, 27, 39, 58], tone: 440, body: 0.95, gain: 0.24, rasp: 0.35 },
 }
@@ -27,8 +51,19 @@ export class Motor {
   private c?: AudioContext
   private master!: GainNode
   private noise!: AudioBuffer
-  private engine!: { sub: OscillatorNode; main: OscillatorNode; edge: OscillatorNode; low: GainNode; high: GainNode; filter: BiquadFilterNode; out: GainNode }
-  private beds!: Record<"road" | "wind" | "rain" | "skid" | "jet" | "scrape", { gain: GainNode; filter: BiquadFilterNode }>
+  private engine!: {
+    sub: OscillatorNode
+    main: OscillatorNode
+    edge: OscillatorNode
+    low: GainNode
+    high: GainNode
+    filter: BiquadFilterNode
+    out: GainNode
+  }
+  private beds!: Record<
+    "road" | "wind" | "rain" | "skid" | "jet" | "scrape",
+    { gain: GainNode; filter: BiquadFilterNode }
+  >
   private buzz!: { o: OscillatorNode; gain: GainNode }
   private rpm = 0
   private tick = false
@@ -82,7 +117,10 @@ export class Motor {
     const filter = c.createBiquadFilter()
     filter.type = "lowpass"
     filter.Q.value = 1.1
-    const pulse = c.createPeriodicWave(new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 0]), new Float32Array([0, 1, 0.72, 0.28, 0.5, 0.12, 0.22, 0.08, 0.16]))
+    const pulse = c.createPeriodicWave(
+      new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      new Float32Array([0, 1, 0.72, 0.28, 0.5, 0.12, 0.22, 0.08, 0.16]),
+    )
     const sub = osc("sine"),
       main = osc("sawtooth"),
       edge = osc("sawtooth"),
@@ -189,7 +227,10 @@ export class Motor {
     const { car } = d.config,
       v = voices[car.id] ?? voices.sedan,
       speed = Math.abs(d.speed)
-    const goal = d.gear === "N" || d.gear === "P" ? d.throttle * 0.85 : Math.max(revs(v, speed).rpm, d.throttle * 0.2 * clamp(1 - speed / 9))
+    const goal =
+      d.gear === "N" || d.gear === "P"
+        ? d.throttle * 0.85
+        : Math.max(revs(v, speed).rpm, d.throttle * 0.2 * clamp(1 - speed / 9))
     this.rpm += (goal - this.rpm) * (1 - Math.exp(-dt * (goal > this.rpm ? 9 : 14)))
     const f = mix(v.idle, v.red, this.rpm),
       load = 0.35 + d.throttle * 0.65
@@ -210,7 +251,13 @@ export class Motor {
     b.wind.gain.gain.setTargetAtTime(0.11 * pace * pace * open, t, 0.2)
     b.wind.filter.frequency.setTargetAtTime(500 + 900 * pace, t, 0.2)
     b.rain.gain.gain.setTargetAtTime(d.wet * (0.05 + 0.05 * pace), t, 0.4)
-    const slide = d.trick ? 0.9 : d.braking && speed > 14 && ground === 1 ? 0.35 : Math.abs(d.steer) > 0.85 && speed > 32 ? 0.22 : 0
+    const slide = d.trick
+      ? 0.9
+      : d.braking && speed > 14 && ground === 1
+        ? 0.35
+        : Math.abs(d.steer) > 0.85 && speed > 32
+          ? 0.22
+          : 0
     b.skid.gain.gain.setTargetAtTime(slide * 0.42 * (1 - d.wet * 0.6), t, 0.05)
     b.skid.filter.frequency.setTargetAtTime(1150 + speed * 9 + Math.sin(d.elapsed * 23) * 90, t, 0.05)
     b.jet.gain.gain.setTargetAtTime(d.flying ? 0.5 : 0, t, 0.08)
@@ -218,7 +265,11 @@ export class Motor {
     b.scrape.gain.gain.setTargetAtTime(0, t, 0.09)
     const drone = d.mission?.drone
     this.buzz.gain.gain.setTargetAtTime(drone?.on ? 0.055 : 0, t, 0.1)
-    this.buzz.o.frequency.setTargetAtTime(205 + Math.abs(drone?.tilt ?? 0) * 40 + (drone?.h ?? 0) * 3, t, 0.08)
+    this.buzz.o.frequency.setTargetAtTime(
+      205 + Math.abs(drone?.tilt ?? 0) * 40 + (drone?.h ?? 0) * 3,
+      t,
+      0.08,
+    )
     const ticking = blink && (d.blink !== 0 || d.hazard)
     if (ticking !== this.tick && (d.blink || d.hazard)) this.click(ticking ? 1900 : 1450, 0.05)
     this.tick = ticking
@@ -234,7 +285,15 @@ export class Motor {
     g.connect(this.master)
     return g
   }
-  private hiss(peak: number, length: number, type: BiquadFilterType, from: number, to: number, attack = 0.006, q = 0.8) {
+  private hiss(
+    peak: number,
+    length: number,
+    type: BiquadFilterType,
+    from: number,
+    to: number,
+    attack = 0.006,
+    q = 0.8,
+  ) {
     const c = this.c!,
       t = c.currentTime,
       src = c.createBufferSource(),
@@ -248,7 +307,14 @@ export class Motor {
     src.start(t, Math.random() * 1.5)
     src.stop(t + length + 0.02)
   }
-  private note(peak: number, length: number, from: number, to = from, type: OscillatorType = "sine", delay = 0) {
+  private note(
+    peak: number,
+    length: number,
+    from: number,
+    to = from,
+    type: OscillatorType = "sine",
+    delay = 0,
+  ) {
     const c = this.c!,
       t = c.currentTime + delay,
       o = c.createOscillator()
@@ -292,7 +358,12 @@ export class Motor {
       case "smash":
         this.hiss(0.9, 0.5, "lowpass", 2600, 120)
         this.note(0.7, 0.28, 120, 38)
-        for (const [f, l] of [[523, 0.22], [871, 0.16], [1340, 0.12]]) this.note(0.06, l, f, f * 0.96, "square")
+        for (const [f, l] of [
+          [523, 0.22],
+          [871, 0.16],
+          [1340, 0.12],
+        ])
+          this.note(0.06, l, f, f * 0.96, "square")
         return
       case "impact":
         this.hiss(0.6, 0.34, "lowpass", 1500, 90)

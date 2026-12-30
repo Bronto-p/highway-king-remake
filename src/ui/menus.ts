@@ -7,15 +7,25 @@ import type { ToyBridge } from "../platform/toy"
 import { clockText, km, whole } from "./hud"
 import { icon } from "./icons"
 
-export const primary = (action: string, label: string, extra = "") => `<button type="button" class="primary" data-action="${action}" ${extra}>${label}</button>`
-export const plain = (action: string, label: string, extra = "") => `<button type="button" class="plain" data-action="${action}" ${extra}>${label}</button>`
+export const primary = (action: string, label: string, extra = "") =>
+  `<button type="button" class="primary" data-action="${action}" ${extra}>${label}</button>`
+export const plain = (action: string, label: string, extra = "") =>
+  `<button type="button" class="plain" data-action="${action}" ${extra}>${label}</button>`
 export const sheet = (name: string, title: string, back: string, body: string, foot = "") =>
   `<section class="sheet ${name}" aria-label="${title}"><header><button type="button" class="chip" data-action="${back}" aria-label="返回">${icon("back")}</button><h2>${title}</h2></header><div class="body">${body}</div>${foot && `<footer>${foot}</footer>`}</section>`
 export const seg = (label: string, key: string, options: readonly string[], value: number) =>
   `<div class="row"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${options.map((o, i) => `<button type="button" data-action="${key}:${i}" aria-pressed="${i === value}">${o}</button>`).join("")}</div></div>`
 export const toggle = (label: string, key: string, on: boolean, note = "") =>
   `<button type="button" class="row switch" role="switch" data-action="${key}" aria-checked="${on}"><span>${label}${note && `<small>${note}</small>`}</span><i></i></button>`
-export const slider = (label: string, key: string, value: number, min: number, max: number, step: number, text: string) =>
+export const slider = (
+  label: string,
+  key: string,
+  value: number,
+  min: number,
+  max: number,
+  step: number,
+  text: string,
+) =>
   `<label class="row slide"><span>${label}</span><input type="range" data-slide="${key}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label}"><output>${text}</output></label>`
 
 const hex = (n: number) => "#" + n.toString(16).padStart(6, "0")
@@ -25,7 +35,11 @@ export const weatherLabels = ["随机", "晴天", "下雨"],
 export function home(p: Progress, wide: boolean) {
   const { prefs } = p,
     done = [0, 1, 2, 3].filter((i) => p.story & (1 << i)).length
-  const summary = [prefs.turn || wide ? "横屏" : "竖屏", prefs.cabin ? "第一人称" : "第三人称", prefs.wheel ? "方向盘" : "按键"].join(" · ")
+  const summary = [
+    prefs.turn || wide ? "横屏" : "竖屏",
+    prefs.cabin ? "第一人称" : "第三人称",
+    prefs.wheel ? "方向盘" : "按键",
+  ].join(" · ")
   const list = [
     ["mode-normal", modes[0].title, "自由驾驶，享受旅程"],
     ["mode-rampage", modes[1].title, "享受驾驶吧！挡路的统统撞飞"],
@@ -44,12 +58,16 @@ export function home(p: Progress, wide: boolean) {
   </section>`
 }
 
-const rate = (label: string, value: number) => `<div class="rate"><span>${label}</span><u><i style="width:${Math.round(value * 100)}%"></i></u></div>`
+const rate = (label: string, value: number) =>
+  `<div class="rate"><span>${label}</span><u><i style="width:${Math.round(value * 100)}%"></i></u></div>`
 export function garage(p: Progress, car: number, paint: number) {
   const c = cars[car],
     locked = p.metres < c.requirement
   const tabs = cars
-    .map((v, i) => `<button type="button" data-action="car-${i}" aria-pressed="${i === car}" class="${p.metres < v.requirement ? "locked" : ""}">${p.metres < v.requirement ? icon("lock") : ""}${v.name}</button>`)
+    .map(
+      (v, i) =>
+        `<button type="button" data-action="car-${i}" aria-pressed="${i === car}" class="${p.metres < v.requirement ? "locked" : ""}">${p.metres < v.requirement ? icon("lock") : ""}${v.name}</button>`,
+    )
     .join("")
   const swatches = finishes
     .map((f, i) => {
@@ -145,10 +163,21 @@ export function ready(d: Drive, prefs: Prefs, touch: boolean) {
   const goal = mode === "story" ? `<p class="goal">${icon("check")}${c.goal}</p>` : ""
   const sky =
     mode === "normal" || mode === "rampage"
-      ? seg("天气", "weather", weatherLabels, prefs.weather) + seg("时间", "clock", clockLabels, prefs.clock)
+      ? seg("天气", "weather", weatherLabels, prefs.weather) +
+        seg("时间", "clock", clockLabels, prefs.clock)
       : ""
   const special =
-    car.kind === "moto" ? [["J", "翘头"], ["K", "翘尾"], ["L", "出腿"]] : car.fly ? [["F", "飞行"]] : mode === "story" && chapter === 3 ? [["G", "放飞无人机"]] : []
+    car.kind === "moto"
+      ? [
+          ["J", "翘头"],
+          ["K", "翘尾"],
+          ["L", "出腿"],
+        ]
+      : car.fly
+        ? [["F", "飞行"]]
+        : mode === "story" && chapter === 3
+          ? [["G", "放飞无人机"]]
+          : []
   const how = touch
     ? `<p class="how">${prefs.wheel ? "拖动方向盘转向" : "按住 ◀ ▶ 转向"}，右边是刹车和油门，挡把可以上下拨。</p>`
     : `<div class="keys">${[...keys, ...special].map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join("")}</div>`
@@ -169,7 +198,15 @@ export function result(d: Drive, a: Award, canSubmit: boolean) {
     c = chapters[chapter],
     ok = achieved(d)
   const title =
-    mode === "story" ? (ok ? c.title + " · 完成" : "差一点") : d.result === "wreck" ? "车开坏了" : mode === "daily" ? "今日一程，跑完了" : "靠边停好了"
+    mode === "story"
+      ? ok
+        ? c.title + " · 完成"
+        : "差一点"
+      : d.result === "wreck"
+        ? "车开坏了"
+        : mode === "daily"
+          ? "今日一程，跑完了"
+          : "靠边停好了"
   const text =
     mode === "story"
       ? ok
@@ -183,10 +220,22 @@ export function result(d: Drive, a: Award, canSubmit: boolean) {
   const stat = (label: string, value: string) => `<div><small>${label}</small><b>${value}</b></div>`
   const stats =
     mode === "rampage"
-      ? [stat("里程", km(d.trip) + " km"), stat("撞飞", whole(d.smashes)), stat("最长连撞", "×" + d.bestCombo)]
+      ? [
+          stat("里程", km(d.trip) + " km"),
+          stat("撞飞", whole(d.smashes)),
+          stat("最长连撞", "×" + d.bestCombo),
+        ]
       : mode === "story"
-        ? [stat("用时", clockText(d.elapsed)), stat("里程", km(d.trip) + " km"), stat("得分", whole(d.score))]
-        : [stat("用时", clockText(d.elapsed)), stat("贴身超车", whole(d.closeCalls)), stat("腾空", whole(d.jumps))]
+        ? [
+            stat("用时", clockText(d.elapsed)),
+            stat("里程", km(d.trip) + " km"),
+            stat("得分", whole(d.score)),
+          ]
+        : [
+            stat("用时", clockText(d.elapsed)),
+            stat("贴身超车", whole(d.closeCalls)),
+            stat("腾空", whole(d.jumps)),
+          ]
   const big = mode === "normal" ? `${km(d.trip)}<small>km</small>` : `${whole(a.score)}<small>分</small>`
   const next = mode === "story" && ok && chapter < chapters.length - 1
   return `<section class="sheet result ${ok ? "" : "failed"}" aria-label="结算"><header><h2>${title}</h2>${a.best ? `<em class="stamp">新纪录</em>` : ""}</header><div class="body">
@@ -211,4 +260,5 @@ export function ranking(profile: Profile, board: number) {
     board === 5 ? plain("submit-total", "上传总里程") + plain("refresh", "刷新") : plain("refresh", "刷新"),
   )
 }
-export const rankValue = (board: number, n: number) => (board === 1 || board === 5 ? km(n) + " km" : whole(n))
+export const rankValue = (board: number, n: number) =>
+  board === 1 || board === 5 ? km(n) + " km" : whole(n)

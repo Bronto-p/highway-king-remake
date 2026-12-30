@@ -18,9 +18,17 @@ export function dayKey(time = Date.now()) {
   return Number(new Date(time + 8 * 3600_000).toISOString().slice(0, 10).replaceAll("-", ""))
 }
 export type Choice = { weather: Session["weather"]; clock: Session["clock"] }
-export function entry(mode: Mode, chapter: number, car: Car, choice: Choice, seed: number, day = dayKey()): Session {
+export function entry(
+  mode: Mode,
+  chapter: number,
+  car: Car,
+  choice: Choice,
+  seed: number,
+  day = dayKey(),
+): Session {
   const config: Session = { ...standard(), mode, chapter, day, car, seed, ...choice }
-  if (mode === "rampage") return { ...config, smash: true, traffic: 1.45, ramps: 700, hour: 7 + hash(seed, 3) * 12 }
+  if (mode === "rampage")
+    return { ...config, smash: true, traffic: 1.45, ramps: 700, hour: 7 + hash(seed, 3) * 12 }
   if (mode === "story") {
     const c = chapters[chapter]
     return {

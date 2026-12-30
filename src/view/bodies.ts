@@ -137,9 +137,14 @@ export function utility(
   for (let j = 0; j < 5; j++) trim.box(0, 0.548 + j * 0.069, -2.186, 0.977, 0.019, 0.027, alloy)
 }
 
-
 // Low sports car.
-export function shell(body: MeshBatch, trim: MeshBatch, windows: MeshBatch, lights: MeshBatch, rear: MeshBatch) {
+export function shell(
+  body: MeshBatch,
+  trim: MeshBatch,
+  windows: MeshBatch,
+  lights: MeshBatch,
+  rear: MeshBatch,
+) {
   // Longitudinal stations define wheel-arch cutouts, haunches, belt line and deck.
   const rows = [
     [-2.29, 0.81, 0.27, 0.52, 0.56],

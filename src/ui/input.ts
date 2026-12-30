@@ -2,17 +2,44 @@ import { neutral, type Controls } from "../game/drive"
 import { clamp } from "../game/road"
 
 const held = new Map([
-  ["KeyW", "gas"], ["ArrowUp", "gas"], ["KeyS", "brake"], ["ArrowDown", "brake"],
-  ["KeyA", "left"], ["ArrowLeft", "left"], ["KeyD", "right"], ["ArrowRight", "right"],
-  ["KeyF", "fly"], ["KeyJ", "front"], ["KeyK", "rear"],
+  ["KeyW", "gas"],
+  ["ArrowUp", "gas"],
+  ["KeyS", "brake"],
+  ["ArrowDown", "brake"],
+  ["KeyA", "left"],
+  ["ArrowLeft", "left"],
+  ["KeyD", "right"],
+  ["ArrowRight", "right"],
+  ["KeyF", "fly"],
+  ["KeyJ", "front"],
+  ["KeyK", "rear"],
 ])
 const taps = new Map([
-  ["Space", "horn"], ["KeyV", "beam"], ["Digit1", "flash"], ["Digit2", "hazard"], ["KeyQ", "signal-left"], ["KeyE", "signal-right"],
-  ["ShiftLeft", "uturn"], ["ShiftRight", "uturn"], ["KeyR", "spin"], ["KeyL", "kick"], ["KeyG", "drone"], ["KeyC", "camera"],
-  ["KeyZ", "shift-up"], ["KeyX", "shift-down"], ["KeyB", "reset"],
+  ["Space", "horn"],
+  ["KeyV", "beam"],
+  ["Digit1", "flash"],
+  ["Digit2", "hazard"],
+  ["KeyQ", "signal-left"],
+  ["KeyE", "signal-right"],
+  ["ShiftLeft", "uturn"],
+  ["ShiftRight", "uturn"],
+  ["KeyR", "spin"],
+  ["KeyL", "kick"],
+  ["KeyG", "drone"],
+  ["KeyC", "camera"],
+  ["KeyZ", "shift-up"],
+  ["KeyX", "shift-down"],
+  ["KeyB", "reset"],
 ])
 export const GEARS = ["P", "R", "N", "D"] as const
-type Press = { kind: string; button?: HTMLElement; value: number; from?: number; tap?: number; latch?: boolean }
+type Press = {
+  kind: string
+  button?: HTMLElement
+  value: number
+  from?: number
+  tap?: number
+  latch?: boolean
+}
 
 export class Controller {
   readonly state: Controls = neutral()
@@ -34,7 +61,8 @@ export class Controller {
     root.addEventListener(
       "wheel",
       (e) => {
-        if (!this.active() || !this.state.brake || e.timeStamp - notch < 140 || Math.abs(e.deltaY) < 4) return
+        if (!this.active() || !this.state.brake || e.timeStamp - notch < 140 || Math.abs(e.deltaY) < 4)
+          return
         notch = e.timeStamp
         this.action(e.deltaY < 0 ? "shift-up" : "shift-down")
       },
@@ -42,14 +70,20 @@ export class Controller {
     )
     root.addEventListener("pointerdown", (e) => this.down(e), { passive: false })
     root.addEventListener("pointermove", (e) => this.move(e), { passive: false })
-    for (const name of ["pointerup", "pointercancel", "lostpointercapture"] as const) window.addEventListener(name, (e) => this.up(e, name), true)
+    for (const name of ["pointerup", "pointercancel", "lostpointercapture"] as const)
+      window.addEventListener(name, (e) => this.up(e, name), true)
     this.secondaryTouches()
     root.addEventListener("contextmenu", (e) => e.preventDefault())
     for (const name of ["touchstart", "touchmove"] as const)
       root.addEventListener(
         name,
         (e) => {
-          if (this.active() && e.cancelable && (e.target as HTMLElement).closest("[data-control],[data-action]")) e.preventDefault()
+          if (
+            this.active() &&
+            e.cancelable &&
+            (e.target as HTMLElement).closest("[data-control],[data-action]")
+          )
+            e.preventDefault()
         },
         { passive: false },
       )
@@ -61,7 +95,12 @@ export class Controller {
     const kind = held.get(e.code),
       tap = taps.get(e.code)
     if (!this.active()) {
-      if (!e.repeat && (kind === "gas" || e.code === "Enter") && !(document.activeElement instanceof HTMLButtonElement && e.code === "Enter")) this.action("quick")
+      if (
+        !e.repeat &&
+        (kind === "gas" || e.code === "Enter") &&
+        !(document.activeElement instanceof HTMLButtonElement && e.code === "Enter")
+      )
+        this.action("quick")
       return
     }
     if (!kind && !tap) return
@@ -79,7 +118,9 @@ export class Controller {
     const r = el.getBoundingClientRect(),
       dx = e.clientX - r.left - r.width / 2,
       dy = e.clientY - r.top - r.height / 2
-    return this.options.turned() ? { x: dy, y: -dx, w: r.height, h: r.width } : { x: dx, y: dy, w: r.width, h: r.height }
+    return this.options.turned()
+      ? { x: dy, y: -dx, w: r.height, h: r.width }
+      : { x: dx, y: dy, w: r.width, h: r.height }
   }
   private shift(e: PointerEvent, el: HTMLElement) {
     const o = this.offset(e, el)
@@ -127,10 +168,12 @@ export class Controller {
   }
   private up(e: PointerEvent, name: string) {
     const press = this.presses.get(String(e.pointerId))
-    if (name === "pointerup" && press?.tap !== undefined && e.timeStamp - press.tap < 220) this.action("horn")
+    if (name === "pointerup" && press?.tap !== undefined && e.timeStamp - press.tap < 220)
+      this.action("horn")
     if (press?.latch && this.options.latch()) {
       const r = press.button!.getBoundingClientRect()
-      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
+      const inside =
+        e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
       this.locked = name === "pointerup" && inside && !this.locked && !this.isDown("brake")
     }
     this.release(String(e.pointerId))

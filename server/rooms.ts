@@ -214,7 +214,11 @@ export class RaceHub {
           item.drivers.every(connected),
       )
       r ??= [...this.rooms.values()].find(
-        (item) => item.rules.open && item.stage === "lobby" && item.drivers.length < MAX_DRIVERS && item.drivers.some(connected),
+        (item) =>
+          item.rules.open &&
+          item.stage === "lobby" &&
+          item.drivers.length < MAX_DRIVERS &&
+          item.drivers.some(connected),
       )
       r ??= this.room(true, defaults())
     } else {
@@ -386,6 +390,12 @@ export class RaceHub {
             if (now - p.inputAt > inputTTL) p.controls = neutral()
             p.drive.step(p.controls)
             p.drive.events.length = 0
+            // A cruise has no losers: a wreck is towed back to the road.
+            if (p.drive.result === "wreck" && !r.rules.race) {
+              p.drive.result = null
+              p.drive.damage = 0
+              p.drive.resetPosition()
+            }
             if (p.drive.result === "finish")
               r.deadline = Math.min(r.deadline, r.startAt + Math.round(r.ticks * STEP * 1000) + 30000)
           }

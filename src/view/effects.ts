@@ -3,7 +3,20 @@ import { damp } from "../game/road"
 import { Glows, lit, U } from "./light"
 import { MeshBatch, softSpot } from "./mesh"
 
-type Bit = { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; floor: number; kind: 0 | 1 | 2; tone: T.Color }
+type Bit = {
+  x: number
+  y: number
+  z: number
+  vx: number
+  vy: number
+  vz: number
+  age: number
+  life: number
+  size: number
+  floor: number
+  kind: 0 | 1 | 2
+  tone: T.Color
+}
 const spark = new T.Color(0xffb04a),
   o = new T.Object3D()
 const pieces = [0x2a3038, 0xd5dbe0, 0xc0392f, 0x9fb7c4, 0xe9e4d4].map((c) => new T.Color(c))
@@ -49,29 +62,76 @@ export class Effects {
     this.debris.castShadow = true
     this.debris.setColorAt(0, pieces[0])
   }
-  private put(kind: 0 | 1 | 2, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, floor: number, tone = spark) {
+  private put(
+    kind: 0 | 1 | 2,
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    life: number,
+    size: number,
+    floor: number,
+    tone = spark,
+  ) {
     if (this.bits.length > 220) this.bits.shift()
     this.bits.push({ x, y, z, vx, vy, vz, age: 0, life, size, floor, kind, tone })
   }
   sparks(p: T.Vector3, forward: T.Vector3, speed: number, count: number, floor: number) {
     for (let i = 0; i < count; i++) {
       const k = Math.random()
-      this.put(0, p.x + (Math.random() - 0.5) * 0.5, p.y + Math.random() * 0.4, p.z + (Math.random() - 0.5) * 1.4, forward.x * speed * k + (Math.random() - 0.5) * 7, 1 + Math.random() * 5, forward.z * speed * k + (Math.random() - 0.5) * 7, 0.25 + Math.random() * 0.4, 0.07 + Math.random() * 0.09, floor)
+      this.put(
+        0,
+        p.x + (Math.random() - 0.5) * 0.5,
+        p.y + Math.random() * 0.4,
+        p.z + (Math.random() - 0.5) * 1.4,
+        forward.x * speed * k + (Math.random() - 0.5) * 7,
+        1 + Math.random() * 5,
+        forward.z * speed * k + (Math.random() - 0.5) * 7,
+        0.25 + Math.random() * 0.4,
+        0.07 + Math.random() * 0.09,
+        floor,
+      )
     }
   }
   crash(p: T.Vector3, forward: T.Vector3, speed: number, power: number, floor: number) {
     this.sparks(p, forward, speed, Math.round(26 * power), floor)
     for (let i = 0; i < 13 * power; i++)
-      this.put(1, p.x + (Math.random() - 0.5) * 1.6, p.y + Math.random(), p.z + (Math.random() - 0.5) * 2, forward.x * speed * (0.7 + Math.random() * 0.6) + (Math.random() - 0.5) * 9, 2 + Math.random() * 7, forward.z * speed * (0.7 + Math.random() * 0.6) + (Math.random() - 0.5) * 9, 1 + Math.random() * 0.9, 0.09 + Math.random() * 0.24, floor, pieces[Math.floor(Math.random() * pieces.length)])
-    for (let i = 0; i < 6; i++) this.puff(p.x, p.y, p.z, forward.x * speed * 0.5, forward.z * speed * 0.5, 0.7, floor)
+      this.put(
+        1,
+        p.x + (Math.random() - 0.5) * 1.6,
+        p.y + Math.random(),
+        p.z + (Math.random() - 0.5) * 2,
+        forward.x * speed * (0.7 + Math.random() * 0.6) + (Math.random() - 0.5) * 9,
+        2 + Math.random() * 7,
+        forward.z * speed * (0.7 + Math.random() * 0.6) + (Math.random() - 0.5) * 9,
+        1 + Math.random() * 0.9,
+        0.09 + Math.random() * 0.24,
+        floor,
+        pieces[Math.floor(Math.random() * pieces.length)],
+      )
+    for (let i = 0; i < 6; i++)
+      this.puff(p.x, p.y, p.z, forward.x * speed * 0.5, forward.z * speed * 0.5, 0.7, floor)
   }
   puff(x: number, y: number, z: number, vx: number, vz: number, size: number, floor: number) {
-    this.put(2, x + (Math.random() - 0.5) * 0.4, y, z, vx + (Math.random() - 0.5) * 1.6, 0.6 + Math.random(), vz + (Math.random() - 0.5) * 1.6, 0.5 + Math.random() * 0.45, size, floor)
+    this.put(
+      2,
+      x + (Math.random() - 0.5) * 0.4,
+      y,
+      z,
+      vx + (Math.random() - 0.5) * 1.6,
+      0.6 + Math.random(),
+      vz + (Math.random() - 0.5) * 1.6,
+      0.5 + Math.random() * 0.45,
+      size,
+      floor,
+    )
   }
   update(dt: number, glows: Glows) {
     let n = 0,
       s = 0
-    for (let i = this.bits.length; i--; ) {
+    for (let i = this.bits.length; i--;) {
       const b = this.bits[i]
       b.age += dt
       if (b.age > b.life) {
@@ -123,7 +183,16 @@ export class Contacts {
     g.rotateX(-Math.PI / 2)
     this.mesh = new T.InstancedMesh(
       g,
-      new T.MeshBasicMaterial({ map: softSpot(), color: 0x04070b, transparent: true, depthWrite: false, opacity: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      new T.MeshBasicMaterial({
+        map: softSpot(),
+        color: 0x04070b,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.8,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      }),
       90,
     )
     this.mesh.frustumCulled = false

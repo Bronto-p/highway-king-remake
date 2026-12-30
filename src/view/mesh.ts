@@ -53,7 +53,11 @@ export class MeshBatch {
   }
   // Draw a part in its own frame.
   part(x: number, y: number, z: number, draw: () => void, rx = 0, ry = 0, rz = 0, scale = 1) {
-    const m = new T.Matrix4().compose(A.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, "YXZ")), B.setScalar(scale))
+    const m = new T.Matrix4().compose(
+      A.set(x, y, z),
+      Q.setFromEuler(E.set(rx, ry, rz, "YXZ")),
+      B.setScalar(scale),
+    )
     const top = this.stack.at(-1)
     this.stack.push(top ? m.premultiply(top) : m)
     draw()
@@ -136,7 +140,8 @@ export class MeshBatch {
       z + sz * (axis === 2 ? D : D - r),
     ]
     for (const s of [-1, 1]) {
-      const q = (a: P, b: P, c: P, e: P, flip = false) => (s > 0 !== flip ? this.quad(a, b, c, e, col) : this.quad(e, c, b, a, col))
+      const q = (a: P, b: P, c: P, e: P, flip = false) =>
+        s > 0 !== flip ? this.quad(a, b, c, e, col) : this.quad(e, c, b, a, col)
       q(p(s, -1, 1, 0), p(s, -1, -1, 0), p(s, 1, -1, 0), p(s, 1, 1, 0))
       q(p(-1, s, 1, 1), p(1, s, 1, 1), p(1, s, -1, 1), p(-1, s, -1, 1))
       q(p(-1, -1, s, 2), p(1, -1, s, 2), p(1, 1, s, 2), p(-1, 1, s, 2))
@@ -195,13 +200,30 @@ export class MeshBatch {
     if (end > 0.001) cap(b, end, false)
   }
   // Irregular rounded mass. Low detail keeps the crisp facets of the original look.
-  blob(x: number, y: number, z: number, rx: number, ry: number, rz: number, low: Paint, high: Paint, detail = 1, rough = 0.16, seed = 1, soft = 0.45) {
+  blob(
+    x: number,
+    y: number,
+    z: number,
+    rx: number,
+    ry: number,
+    rz: number,
+    low: Paint,
+    high: Paint,
+    detail = 1,
+    rough = 0.16,
+    seed = 1,
+    soft = 0.45,
+  ) {
     const src = spheres[detail]
     const wobble = (i: number) => {
       const a = src[i],
         b = src[i + 1],
         c = src[i + 2]
-      return 1 + rough * (Math.sin(a * 5.1 + seed * 2.3) * Math.cos(b * 4.7 - seed) + 0.6 * Math.sin(c * 6.3 + seed * 5.1))
+      return (
+        1 +
+        rough *
+          (Math.sin(a * 5.1 + seed * 2.3) * Math.cos(b * 4.7 - seed) + 0.6 * Math.sin(c * 6.3 + seed * 5.1))
+      )
     }
     const lo = rgb(low),
       hi = rgb(high)
@@ -217,9 +239,17 @@ export class MeshBatch {
       n.crossVectors(A, B).normalize()
       const o = this.xyz.length / 3
       p.forEach((q, j) => {
-        const m = new T.Vector3(src[i + j * 3], src[i + j * 3 + 1], src[i + j * 3 + 2]).lerp(n, 1 - soft).normalize()
+        const m = new T.Vector3(src[i + j * 3], src[i + j * 3 + 1], src[i + j * 3 + 2])
+          .lerp(n, 1 - soft)
+          .normalize()
         const t = 0.5 + src[i + j * 3 + 1] * 0.5
-        this.point(q, m, new T.Color(lo.r + (hi.r - lo.r) * t, lo.g + (hi.g - lo.g) * t, lo.b + (hi.b - lo.b) * t), 0, 0)
+        this.point(
+          q,
+          m,
+          new T.Color(lo.r + (hi.r - lo.r) * t, lo.g + (hi.g - lo.g) * t, lo.b + (hi.b - lo.b) * t),
+          0,
+          0,
+        )
       })
       this.faces.push(o, o + 1, o + 2)
     }
@@ -235,7 +265,8 @@ export class MeshBatch {
         const t0 = (i / sides) * Math.PI * 2,
           t1 = ((i + 1) / sides) * Math.PI * 2
         const at = (r: number, y: number, t: number): P => [x + Math.cos(t) * r, y, z - Math.sin(t) * r]
-        const n = (t: number) => new T.Vector3(Math.cos(t) * Math.cos(slope), Math.sin(slope), -Math.sin(t) * Math.cos(slope))
+        const n = (t: number) =>
+          new T.Vector3(Math.cos(t) * Math.cos(slope), Math.sin(slope), -Math.sin(t) * Math.cos(slope))
         const o = this.xyz.length / 3,
           m = sides > 9 ? null : n((t0 + t1) / 2)
         this.point(at(r0, y0, t0), m ?? n(t0), col, 0, 0)
@@ -251,7 +282,13 @@ export class MeshBatch {
     for (let j = 1; j < rows.length; j++)
       for (let i = 0; i < rows[j].length - (closed ? 0 : 1); i++) {
         const k = (i + 1) % rows[j].length
-        this.quad(rows[j - 1][i], rows[j - 1][k], rows[j][k], rows[j][i], typeof color === "function" ? color(i) : color)
+        this.quad(
+          rows[j - 1][i],
+          rows[j - 1][k],
+          rows[j][k],
+          rows[j][i],
+          typeof color === "function" ? color(i) : color,
+        )
       }
   }
   geometry() {
@@ -307,9 +344,23 @@ export function noiseMap() {
     }
     for (let i = 0; i < sum.length; i++) data[i * 4 + channel] = Math.min(255, sum[i] * 255)
   }
-  add(0, [[4, 0.46], [8, 0.27], [16, 0.15], [32, 0.08], [64, 0.04]])
-  add(1, [[16, 0.4], [32, 0.3], [64, 0.2], [128, 0.1]])
-  add(2, [[128, 0.35], [256, 0.65]])
+  add(0, [
+    [4, 0.46],
+    [8, 0.27],
+    [16, 0.15],
+    [32, 0.08],
+    [64, 0.04],
+  ])
+  add(1, [
+    [16, 0.4],
+    [32, 0.3],
+    [64, 0.2],
+    [128, 0.1],
+  ])
+  add(2, [
+    [128, 0.35],
+    [256, 0.65],
+  ])
   for (let i = 3; i < data.length; i += 4) data[i] = 255
   const texture = new T.DataTexture(data, size, size)
   texture.wrapS = texture.wrapT = T.RepeatWrapping

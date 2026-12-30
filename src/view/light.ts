@@ -73,7 +73,7 @@ vec3 lampStreaks(vec3 world, vec3 rel, vec3 r){
     vec3 l=vec3((j==0?-5.2:5.2)-rel.x,8.4-rel.y,s-(k+(way>0.?float(i)+1.:-float(i)))*${LAMP_GAP.toFixed(1)});
     float d=length(l); l/=d;
     float az=dot(normalize(l.xz),h);
-    sum+=smoothstep(.9975,1.,az)*exp(-pow((l.y-r.y)*3.4,2.))/(1.+d*.012);
+    sum+=az<.98?0.:exp((az-1.)*1050.)*exp(-pow((l.y-r.y)*3.1,2.))/(1.+d*.012);
   }
   return sum*strength*uWet*vec3(1.,.66,.34);
 }
@@ -135,7 +135,8 @@ lit+=base*(lampLight(vWorld,vRel,N)+headLight(vWorld,N));
 if(gloss>.01){
   vec3 r=reflect(-V,N);
   #ifdef ROAD
-    r.xz+=(texture2D(uNoise,vWorld.xz*.31+uTime*.07).gr-.5)*.05*uWet;
+    // Ripples fade with distance, or they alias into torn edges.
+    r.xz+=(texture2D(uNoise,vWorld.xz*.09+uTime*.05).gr-.5)*.05*uWet/(1.+length(cameraPosition-vWorld)*.035);
     r=normalize(r);
   #endif
   float f=pow(1.-max(dot(N,V),0.),4.);
@@ -206,7 +207,15 @@ const roadPaint = /* glsl */ `
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.85,.78),clamp(mark,0.,1.)*wear);
 }
 `
-type Kind = { road?: boolean; coat?: boolean; painted?: boolean; sway?: boolean; grass?: boolean; map?: T.Texture; transparent?: boolean }
+type Kind = {
+  road?: boolean
+  coat?: boolean
+  painted?: boolean
+  sway?: boolean
+  grass?: boolean
+  map?: T.Texture
+  transparent?: boolean
+}
 export function lit(kind: Kind = {}) {
   const m = new T.MeshLambertMaterial({
     vertexColors: true,
@@ -249,12 +258,19 @@ export function lit(kind: Kind = {}) {
         #endif`,
       )
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vWorld, vRel, vWN;\nvarying vec2 vFx;\n" + common)
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vWorld, vRel, vWN;\nvarying vec2 vFx;\n" + common,
+      )
       .replace("#include <opaque_fragment>", surface + "\n#include <opaque_fragment>")
       .replace("#include <fog_fragment>", "")
     if (kind.grass)
-      shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "float faceDirection=1.; vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;")
-    if (kind.road) shader.fragmentShader = shader.fragmentShader.replace("#include <color_fragment>", roadPaint)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <normal_fragment_begin>",
+        "float faceDirection=1.; vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;",
+      )
+    if (kind.road)
+      shader.fragmentShader = shader.fragmentShader.replace("#include <color_fragment>", roadPaint)
   }
   return m
 }
@@ -269,7 +285,10 @@ export class Glows {
   private n = 0
   readonly mesh: T.Mesh
   constructor(scene: T.Scene) {
-    this.geo.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
+    this.geo.setAttribute(
+      "position",
+      new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3),
+    )
     this.geo.setIndex([0, 1, 2, 0, 2, 3])
     this.place.setUsage(T.DynamicDrawUsage)
     this.tone.setUsage(T.DynamicDrawUsage)

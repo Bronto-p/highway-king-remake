@@ -60,7 +60,12 @@ class Sleepy implements Mission {
     return this.script.line
   }
   hud() {
-    return { label: "困意", value: Math.round(this.sleep) + "%", ratio: this.sleep / 100, warn: this.sleep > 65 }
+    return {
+      label: "困意",
+      value: Math.round(this.sleep) + "%",
+      ratio: this.sleep / 100,
+      warn: this.sleep > 65,
+    }
   }
   noise() {
     this.honk = true
@@ -76,7 +81,8 @@ class Sleepy implements Mission {
       this.honk = false
       d.events.push("wake")
     }
-    if (d.events.includes("scrape") || d.events.includes("impact")) this.sleep = Math.max(0, this.sleep - 34)
+    if (d.events.includes("scrape") || d.events.includes("impact"))
+      this.sleep = Math.max(0, this.sleep - 34)
     if (d.events.includes("close")) this.sleep = Math.max(0, this.sleep - 12)
     const near = d.s > this.zone.s - 160
     this.sleep += dt * (near ? 1.2 : 3.5 + d.trip / 1500)
@@ -90,7 +96,11 @@ class Sleepy implements Mission {
     const z = this.zone
     if (d.s > z.s + z.length + 10 && d.s < z.s + z.length + 60 && Math.abs(d.speed) < 12)
       this.script.say(d, "开过了。停稳后挂 R 挡倒回去。")
-    if (Math.abs(d.s - z.s - z.length / 2) < z.length / 2 && Math.abs(d.x - LANES[z.lane]) < 1.7 && Math.abs(d.speed) < 0.6) {
+    if (
+      Math.abs(d.s - z.s - z.length / 2) < z.length / 2 &&
+      Math.abs(d.x - LANES[z.lane]) < 1.7 &&
+      Math.abs(d.speed) < 0.6
+    ) {
       if (d.gear === "P") {
         this.done = true
         d.result = "finish"
@@ -119,7 +129,12 @@ class Watermelons implements Mission {
     return this.script.line
   }
   hud() {
-    return { label: "西瓜", value: this.load + " / 40", ratio: this.load / 40, warn: this.load <= this.need + 3 }
+    return {
+      label: "西瓜",
+      value: this.load + " / 40",
+      ratio: this.load / 40,
+      warn: this.load <= this.need + 3,
+    }
   }
   step(d: Drive, dt: number) {
     this.script.update(d)
@@ -128,7 +143,10 @@ class Watermelons implements Mission {
     this.last = d.speed
     this.lastX = d.vx
     // Gentle driving never spills. Hard braking and flicked steering build a jolt.
-    this.jolt = Math.max(0, this.jolt + (Math.max(0, along - 6.1) * 0.5 + Math.max(0, across - 6.5) * 0.45 - 0.7) * dt)
+    this.jolt = Math.max(
+      0,
+      this.jolt + (Math.max(0, along - 6.1) * 0.5 + Math.max(0, across - 6.5) * 0.45 - 0.7) * dt,
+    )
     let drop = 0
     if (this.jolt > 1) {
       this.jolt -= 1
@@ -210,13 +228,24 @@ class Takeaway implements Mission {
         if (!mind.seen) {
           mind.seen = true
           this.count++
-          this.script.say(d, ["麻辣烫，救回一份。", "这份还热着。", "汤洒了一半，算工伤。", "奶茶没破，奇迹。", "“我还手还不行吗！”", "最后一份，是您的。"][this.count - 1] ?? "")
+          this.script.say(
+            d,
+            [
+              "麻辣烫，救回一份。",
+              "这份还热着。",
+              "汤洒了一半，算工伤。",
+              "奶茶没破，奇迹。",
+              "“我还手还不行吗！”",
+              "最后一份，是您的。",
+            ][this.count - 1] ?? "",
+          )
         }
         continue
       }
       live++
       const gap = v.s - d.s
-      const goal = gap > 90 ? 17 : gap > 30 ? 25 : gap > -6 ? 28.5 + 2 * Math.sin(d.elapsed * 0.7 + mind.phase) : 37
+      const goal =
+        gap > 90 ? 17 : gap > 30 ? 25 : gap > -6 ? 28.5 + 2 * Math.sin(d.elapsed * 0.7 + mind.phase) : 37
       v.speed = damp(v.speed, goal, 1.1, dt)
       v.s += v.speed * dt
       mind.think -= dt
@@ -276,7 +305,12 @@ class NightDrone implements Mission {
   }
   hud() {
     return this.drone.on
-      ? { label: "信号环 " + this.got + "/" + this.need, value: "电量 " + Math.ceil(this.battery) + "%", ratio: this.battery / 100, warn: this.battery < 25 }
+      ? {
+          label: "信号环 " + this.got + "/" + this.need,
+          value: "电量 " + Math.ceil(this.battery) + "%",
+          ratio: this.battery / 100,
+          warn: this.battery < 25,
+        }
       : { label: "信号环", value: "0 / " + this.need, ratio: 0 }
   }
   input(c: Controls) {
@@ -312,7 +346,14 @@ class NightDrone implements Mission {
     const s = d.s + p.ahead
     for (const v of d.traffic) {
       const k = kinds[v.kind]
-      if (v.touched || v.hit || Math.abs(v.s - s) > k.l / 2 || Math.abs(v.x - p.x) > k.w / 2 + 0.3 || p.h > k.h + 0.2) continue
+      if (
+        v.touched ||
+        v.hit ||
+        Math.abs(v.s - s) > k.l / 2 ||
+        Math.abs(v.x - p.x) > k.w / 2 + 0.3 ||
+        p.h > k.h + 0.2
+      )
+        continue
       v.touched = true
       this.battery -= 22
       p.h += 2.4
@@ -337,7 +378,8 @@ class NightDrone implements Mission {
       d.result = "timeout"
     } else if (last && this.rings.length) {
       this.done = this.got >= this.need
-      if (!this.done) this.fail = "点亮了 " + this.got + " 个环，差 " + (this.need - this.got) + " 个。村里还在转圈加载。"
+      if (!this.done)
+        this.fail = "点亮了 " + this.got + " 个环，差 " + (this.need - this.got) + " 个。村里还在转圈加载。"
       d.result = this.done ? "finish" : "timeout"
     }
   }

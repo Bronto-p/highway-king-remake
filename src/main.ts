@@ -14,7 +14,18 @@ import { connect, ToyBridge } from "./platform/toy"
 import { clockText, hud, km, whole } from "./ui/hud"
 import { Controller, GEARS } from "./ui/input"
 import { applyLayout, LayoutEditor } from "./ui/layout"
-import { garage, home, pause, platformNote, ranking, rankValue, ready, result, settings, story } from "./ui/menus"
+import {
+  garage,
+  home,
+  pause,
+  platformNote,
+  ranking,
+  rankValue,
+  ready,
+  result,
+  settings,
+  story,
+} from "./ui/menus"
 import { World, type CameraMode } from "./view/scene"
 import { blinkOn } from "./view/vehicle"
 
@@ -30,7 +41,8 @@ const prefs = () => profile.data.prefs
 const motor = new Motor()
 const touch = matchMedia("(pointer: coarse)").matches
 
-type Screen = "home" | "garage" | "settings" | "story" | "ready" | "drive" | "pause" | "result" | "rank" | "online"
+type Screen =
+  "home" | "garage" | "settings" | "story" | "ready" | "drive" | "pause" | "result" | "rank" | "online"
 let screen: Screen = "home",
   last: Screen = "home"
 let mode: Mode = "normal",
@@ -39,7 +51,16 @@ let mode: Mode = "normal",
   paint = 0,
   board = 1
 let seed = Math.floor(Math.random() * 1e9)
-const setup = () => begin(entry(mode, chapter, picked(profile.data), { weather: weathers[prefs().weather], clock: clocks[prefs().clock] }, seed))
+const setup = () =>
+  begin(
+    entry(
+      mode,
+      chapter,
+      picked(profile.data),
+      { weather: weathers[prefs().weather], clock: clocks[prefs().clock] },
+      seed,
+    ),
+  )
 let d: Drive = setup()
 let award: Award | undefined
 let editor: LayoutEditor | undefined
@@ -48,7 +69,10 @@ let turned = false
 performance.mark("king-init")
 const world = new World(canvas)
 performance.mark("king-world")
-const controls = new Controller(root, () => screen === "drive" && !editor, action, { latch: () => prefs().latch, turned: () => turned })
+const controls = new Controller(root, () => screen === "drive" && !editor, action, {
+  latch: () => prefs().latch,
+  turned: () => turned,
+})
 
 // ---- Platform ------------------------------------------------------------
 let safe = { top: 0, right: 0, bottom: 0, left: 0 }
@@ -88,7 +112,8 @@ function fit() {
   turned = prefs().turn === 1 && innerHeight > innerWidth
   stage.classList.toggle("turned", turned)
   const s = turned ? { top: safe.right, right: safe.bottom, bottom: safe.left, left: safe.top } : safe
-  for (const side of ["top", "right", "bottom", "left"] as const) stage.style.setProperty("--sdk-" + side, s[side] + "px")
+  for (const side of ["top", "right", "bottom", "left"] as const)
+    stage.style.setProperty("--sdk-" + side, s[side] + "px")
   world.resize()
   applyLayout(stage)
   aimMirror()
@@ -119,8 +144,18 @@ function frameCar() {
     h = stage.clientHeight
   const brand = root.querySelector<HTMLElement>(".brand")
   const top = brand ? brand.offsetTop + brand.offsetHeight : 0
-  const up = panel.offsetTop - (screen === "garage" && getComputedStyle(panel).transform !== "none" && w > h ? panel.offsetHeight / 2 : 0)
-  if (w > h && w > 480) world.free = { x: 0.02, y: brand ? 0.24 : 0.04, w: Math.max(0.3, panel.offsetLeft / w - 0.04), h: brand ? 0.7 : 0.92 }
+  const up =
+    panel.offsetTop -
+    (screen === "garage" && getComputedStyle(panel).transform !== "none" && w > h
+      ? panel.offsetHeight / 2
+      : 0)
+  if (w > h && w > 480)
+    world.free = {
+      x: 0.02,
+      y: brand ? 0.24 : 0.04,
+      w: Math.max(0.3, panel.offsetLeft / w - 0.04),
+      h: brand ? 0.7 : 0.92,
+    }
   else world.free = { x: 0, y: top / h, w: 1, h: Math.max(0.16, (up - top) / h) }
 }
 
@@ -155,13 +190,15 @@ function markup(): string {
 function redraw() {
   const body = root.querySelector(".body"),
     top = body?.scrollTop ?? 0
-  const focus = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.action : undefined
+  const focus =
+    document.activeElement instanceof HTMLElement ? document.activeElement.dataset.action : undefined
   const code = document.getElementById("code") as HTMLInputElement | null
   const typed = code?.value
   root.innerHTML = markup()
   const next = root.querySelector(".body")
   if (next) next.scrollTop = top
-  if (focus) root.querySelector<HTMLElement>(`[data-action="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true })
+  if (focus)
+    root.querySelector<HTMLElement>(`[data-action="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true })
   if (typed) {
     const input = document.getElementById("code") as HTMLInputElement | null
     if (input) input.value = typed
@@ -190,9 +227,11 @@ function show(next: Screen) {
 function bindHud() {
   ui = {}
   for (const el of root.querySelectorAll<HTMLElement>("[id]")) ui[el.id] = el
+  ui.hud = root.querySelector<HTMLElement>(".hud")!
   ui.rim = root.querySelector<HTMLElement>(".wheel i")!
   ui.wheel = root.querySelector<HTMLElement>(".wheel")!
-  for (const name of ["beam", "hazard", "flash", "signal-left", "signal-right"]) ui[name] = root.querySelector<HTMLElement>(`[data-action="${name}"]`)!
+  for (const name of ["beam", "hazard", "flash", "signal-left", "signal-right"])
+    ui[name] = root.querySelector<HTMLElement>(`[data-action="${name}"]`)!
   applyLayout(stage)
   aimMirror()
   shown.clear()
@@ -237,10 +276,12 @@ function updateHud() {
     value = 100 - d.damage + "%",
     ratio = 1 - d.damage / 100,
     warn = d.damage >= 60
-  if (mission) ({ label, value, ratio } = mission), (warn = !!mission.warn)
+  if (mission) (({ label, value, ratio } = mission), (warn = !!mission.warn))
   else if (motion && net.state) {
     const { rules: r, players } = net.state
-    label = r.race ? `第 ${place} / ${players.length} · ${clockText(d.elapsed)}` : `第 ${place} / ${players.length} · 剩 ${clockText(net.state.left / 1000)}`
+    label = r.race
+      ? `第 ${place} / ${players.length} · ${clockText(d.elapsed)}`
+      : `第 ${place} / ${players.length} · 剩 ${clockText(net.state.left / 1000)}`
     value = r.smash ? whole(motion.score) + " 分" : 100 - d.damage + "%"
     if (r.smash) ratio = clamp(d.trip / RACE)
   } else if (kind === "rampage") {
@@ -251,7 +292,12 @@ function updateHud() {
   } else if (kind === "daily") {
     label = "用时 " + clockText(d.elapsed)
   }
-  if (kind === "story" && d.config.limit) put("unit", (Number.isFinite(distance) ? "/ " + km(distance) + " km · " : "km · ") + "剩 " + clockText(d.config.limit - d.elapsed))
+  if (kind === "story" && d.config.limit)
+    put(
+      "unit",
+      (Number.isFinite(distance) ? "/ " + (distance / 1000).toFixed(1) + " · 剩 " : "km · 剩 ") +
+        clockText(d.config.limit - d.elapsed),
+    )
   put("gauge-label", label)
   put("gauge-value", value)
   css("gauge-bar", "transform", `scaleX(${clamp(ratio).toFixed(3)})`)
@@ -263,7 +309,8 @@ function updateHud() {
     css("knob", "--g", String(i))
     if (shown.get("gear.on") !== d.gear) {
       shown.set("gear.on", d.gear)
-      for (const el of root.querySelectorAll<HTMLElement>("[data-gear]")) el.classList.toggle("on", el.dataset.gear === d.gear)
+      for (const el of root.querySelectorAll<HTMLElement>("[data-gear]"))
+        el.classList.toggle("on", el.dataset.gear === d.gear)
     }
   }
   const lit = blinkOn(d.elapsed)
@@ -279,7 +326,10 @@ function updateHud() {
   css("energy", "transform", `scaleX(${(d.energy / 100).toFixed(2)})`)
   const droning = !!d.mission?.drone?.on
   flag("drone", "off", droning)
-  if (ui.rim) css("rim", "transform", `rotate(${(d.steer * (vehicle.kind === "moto" ? 32 : 105)).toFixed(1)}deg)`)
+  // The drone's camera leaves the cabin, so the painted wheel has to take over from the real one.
+  flag("hud", "cabin", prefs().cabin && !droning)
+  if (ui.rim)
+    css("rim", "transform", `rotate(${(d.steer * (vehicle.kind === "moto" ? 32 : 105)).toFixed(1)}deg)`)
   if (ui.wheel) {
     const turn = String(Math.round(d.steer * 100))
     if (shown.get("wheel.now") !== turn) {
@@ -431,7 +481,10 @@ async function loadRanks(refresh: boolean) {
       list.append(line)
     }
   } catch {
-    if (list.isConnected) list.textContent = bridge.canRank ? "榜单没读出来：" + (bridge.rankStatus || "稍后再试") : "在 B 站里打开，就能看到全站排行"
+    if (list.isConnected)
+      list.textContent = bridge.canRank
+        ? "榜单没读出来：" + (bridge.rankStatus || "稍后再试")
+        : "在 B 站里打开，就能看到全站排行"
   }
 }
 async function submit(target: number, score: number, note: string) {
@@ -495,7 +548,8 @@ function action(key: string) {
       if (!commands.includes(c)) return
       if (motion && c === "horn") motor.fx("horn", d.config.car.kind)
       command(c)
-      if (c === "flash" || c === "beam" || c === "hazard" || c === "left" || c === "right") motor.fx("click")
+      if (c === "flash" || c === "beam" || c === "hazard" || c === "left" || c === "right")
+        motor.fx("click")
       if (key === "reset") {
         ui.drawer.hidden = true
         say("已复位")
@@ -540,7 +594,8 @@ function action(key: string) {
   if (key.startsWith("paint-")) {
     const i = Number(key.slice(6)),
       f = finishes[i]
-    if (profile.data.metres < f.requirement) return notify("累计行驶 " + f.requirement / 1000 + " 公里解锁" + f.name)
+    if (profile.data.metres < f.requirement)
+      return notify("累计行驶 " + f.requirement / 1000 + " 公里解锁" + f.name)
     paint = i
     return redraw()
   }
@@ -588,7 +643,8 @@ function action(key: string) {
       return void loadRanks(true)
     case "submit":
       if (!award?.ok) return
-      if (d.config.mode === "daily" && d.config.day !== dayKey()) return notify("今天的路已经换了，再跑一趟吧")
+      if (d.config.mode === "daily" && d.config.day !== dayKey())
+        return notify("今天的路已经换了，再跑一趟吧")
       return void submit(award.board, award.score, d.config.car.name)
     case "submit-total":
       return void submit(5, Math.min(scoreCap, profile.data.metres), "累计里程")
@@ -619,15 +675,18 @@ function action(key: string) {
       return
     case "park":
       d.endTrip()
-      return drain()
+      drain()
+      if (award) show("result")
+      return
     case "camera":
       p.cabin = !p.cabin
       save()
-      root.querySelector(".hud")?.classList.toggle("cabin", p.cabin)
       return
     case "emotes":
       ui.drawer.hidden = true
-      ui.emotes.innerHTML = emotes.map((e, i) => `<button type="button" data-action="emote-${i}">${e}</button>`).join("")
+      ui.emotes.innerHTML = emotes
+        .map((e, i) => `<button type="button" data-action="emote-${i}">${e}</button>`)
+        .join("")
       ui.emotes.hidden = !ui.emotes.hidden
       return
     case "drawer":
@@ -637,11 +696,15 @@ function action(key: string) {
     case "layout":
       ui.drawer.hidden = true
       controls.clear()
-      editor = new LayoutEditor(stage, () => turned, (saved) => {
-        editor = undefined
-        clock = performance.now()
-        if (saved) notify("按键布局已保存")
-      })
+      editor = new LayoutEditor(
+        stage,
+        () => turned,
+        (saved) => {
+          editor = undefined
+          clock = performance.now()
+          if (saved) notify("按键布局已保存")
+        },
+      )
       return
     case "drone":
       if (d.mission?.deploy) {
@@ -652,7 +715,10 @@ function action(key: string) {
     case "turn":
       p.turn = index
       save()
-      if (bridge.canRotate) void bridge.rotate(index ? { orientation: "landscape", immersive: true } : { orientation: "auto", immersive: false })
+      if (bridge.canRotate)
+        void bridge.rotate(
+          index ? { orientation: "landscape", immersive: true } : { orientation: "auto", immersive: false },
+        )
       fit()
       return redraw()
     case "view":
@@ -722,7 +788,8 @@ root.addEventListener("input", (e) => {
 // Dragging anywhere beside the garage panel turns the car around.
 let orbiting: { id: number; at: number } | undefined
 root.addEventListener("pointerdown", (e) => {
-  if ((e.target as HTMLElement).id === "turntable") orbiting = { id: e.pointerId, at: turned ? e.clientY : e.clientX }
+  if ((e.target as HTMLElement).id === "turntable")
+    orbiting = { id: e.pointerId, at: turned ? e.clientY : e.clientX }
 })
 window.addEventListener("pointermove", (e) => {
   if (e.pointerId !== orbiting?.id) return
@@ -730,7 +797,8 @@ window.addEventListener("pointermove", (e) => {
   world.orbit -= (at - orbiting.at) * 0.009
   orbiting.at = at
 })
-for (const name of ["pointerup", "pointercancel"] as const) window.addEventListener(name, () => (orbiting = undefined))
+for (const name of ["pointerup", "pointercancel"] as const)
+  window.addEventListener(name, () => (orbiting = undefined))
 
 // ---- Events --------------------------------------------------------------
 const lines: Partial<Record<DriveEvent, () => void>> = {
@@ -843,15 +911,24 @@ function frame(now: number) {
   }
   let view: CameraMode = prefs().cabin ? "cabin" : "chase"
   if (screen === "garage") view = "garage"
-  else if (screen === "home" || screen === "story" || screen === "rank" || (screen === "online" && !motion) || (screen === "settings" && last === "home")) view = "home"
-  const still = screen === "pause" || screen === "result" || (screen === "settings" && last !== "home") || !!editor
+  else if (
+    screen === "home" ||
+    screen === "story" ||
+    screen === "rank" ||
+    (screen === "online" && !motion) ||
+    (screen === "settings" && last === "home")
+  )
+    view = "home"
+  const still =
+    screen === "pause" || screen === "result" || (screen === "settings" && last !== "home") || !!editor
   world.render(view === "garage" ? sample() : d, view, still && !motion ? 0 : dt)
 }
 // The menu scenes show the chosen vehicle, not the one from the last trip.
 let sampled: Drive | undefined
 function sample() {
   const want = picked(profile.data, car, paint)
-  if (sampled?.config.car.id !== want.id || sampled.config.car.color !== want.color) sampled = begin(entry("normal", 0, want, { weather: "clear", clock: "day" }, 5))
+  if (sampled?.config.car.id !== want.id || sampled.config.car.color !== want.color)
+    sampled = begin(entry("normal", 0, want, { weather: "clear", clock: "day" }, 5))
   return sampled
 }
 function present() {

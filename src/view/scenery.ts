@@ -1,7 +1,23 @@
 import * as T from "three"
 import {
-  biomes, clamp, EXIT, exitOffset, exitOpen, hash, LAMP_GAP, localS, mix, rng, roadX, roadY, SEGMENT, segmentOf, smooth, yaw,
-  type Biome, type Route,
+  biomes,
+  clamp,
+  EXIT,
+  exitOffset,
+  exitOpen,
+  hash,
+  LAMP_GAP,
+  localS,
+  mix,
+  rng,
+  roadX,
+  roadY,
+  SEGMENT,
+  segmentOf,
+  smooth,
+  yaw,
+  type Biome,
+  type Route,
 } from "../game/road"
 import type { Atmosphere } from "./atmosphere"
 import { Glows, lit, U } from "./light"
@@ -193,7 +209,8 @@ export class Scenery {
       { route } = this.plan
     const n = 0.5 + 0.5 * wave(s / 7, x / 5, 21)
     const color = looks[biomes[route.at(seg)].id].tone(s, x, n)
-    const w = l > SEGMENT - 70 ? 0.5 * smooth(SEGMENT - 70, SEGMENT, l) : l < 70 ? 0.5 * smooth(70, 0, l) : 0
+    const w =
+      l > SEGMENT - 70 ? 0.5 * smooth(SEGMENT - 70, SEGMENT, l) : l < 70 ? 0.5 * smooth(70, 0, l) : 0
     if (!w) return color
     return blend(color, looks[biomes[route.at(seg + (l < 70 ? -1 : 1))].id].tone(s, x, n), w)
   }
@@ -252,7 +269,14 @@ export class Scenery {
     const road = new MeshBatch(),
       grey = rgb(0x47464a),
       mod = (index % 10) * CHUNK
-    const strip = (lo: (s: number) => number | null, hi: (s: number) => number, centre: (s: number) => number, shift: number, open: (s: number) => number, y = 0) => {
+    const strip = (
+      lo: (s: number) => number | null,
+      hi: (s: number) => number,
+      centre: (s: number) => number,
+      shift: number,
+      open: (s: number) => number,
+      y = 0,
+    ) => {
       for (let i = 0; i < 20; i++) {
         const s0 = start + i * 5,
           s1 = s0 + 5,
@@ -263,24 +287,57 @@ export class Scenery {
         road.surface(open((s0 + s1) / 2), 0)
         road.mapped(
           [at(s0, a, y), at(s0, hi(s0), y), at(s1, hi(s1), y), at(s1, b, y)],
-          [[a - centre(s0) + shift, v0], [hi(s0) - centre(s0) + shift, v0], [hi(s1) - centre(s1) + shift, v0 + 5], [b - centre(s1) + shift, v0 + 5]],
+          [
+            [a - centre(s0) + shift, v0],
+            [hi(s0) - centre(s0) + shift, v0],
+            [hi(s1) - centre(s1) + shift, v0 + 5],
+            [b - centre(s1) + shift, v0 + 5],
+          ],
           grey,
         )
       }
     }
-    strip(() => -7.4, (s) => 7.4 + exitOpen(s, exits) * 4.15, () => 0, 0, (s) => exitOpen(s, exits))
+    strip(
+      () => -7.4,
+      (s) => 7.4 + exitOpen(s, exits) * 4.15,
+      () => 0,
+      0,
+      (s) => exitOpen(s, exits),
+    )
     const gore = segmentOf(start + 1) * SEGMENT + EXIT.gore
     const onSlip = exits && start + 100 > gore && start < gore + 300
     if (onSlip)
-      strip((s) => (s < gore || s > gore + 300 ? null : Math.max(7.41, exitOffset(s - gore) - 3.3)), (s) => exitOffset(s - gore) + 3.35, (s) => exitOffset(s - gore), 100, () => 0, 0.005)
+      strip(
+        (s) => (s < gore || s > gore + 300 ? null : Math.max(7.41, exitOffset(s - gore) - 3.3)),
+        (s) => exitOffset(s - gore) + 3.35,
+        (s) => exitOffset(s - gore),
+        100,
+        () => 0,
+        0.005,
+      )
     const twin = biome === "twin"
-    if (twin) strip(() => -27.4, () => -12.6, () => -20, 0, () => 0)
+    if (twin)
+      strip(
+        () => -27.4,
+        () => -12.6,
+        () => -20,
+        0,
+        () => 0,
+      )
     own(road.add(chunk.root, this.tarmac), false)
 
     // Barriers
     const trim = new MeshBatch()
     const spots = new Map<string, { m: T.Matrix4; c: T.Color | null }[]>()
-    const place = (name: string, s: number, x: number, y: number, turn: number, scale: number, tint?: number | T.Color) => {
+    const place = (
+      name: string,
+      s: number,
+      x: number,
+      y: number,
+      turn: number,
+      scale: number,
+      tint?: number | T.Color,
+    ) => {
       dot.position.set(roadX(s) + x, y, -(s - start))
       dot.rotation.set(0, yaw(s) + turn, 0)
       dot.scale.setScalar(scale)
@@ -297,11 +354,25 @@ export class Scenery {
           b = line(s1)
         if (a === null || b === null) continue
         if (style === "wall") {
-          const face: [number, number][] = [[0, -0.1], [-0.04, 0.32], [0.14, 0.44], [0.17, 0.95], [0.42, 0.95], [0.46, -0.4], [0.5, -2]]
+          const face: [number, number][] = [
+            [0, -0.1],
+            [-0.04, 0.32],
+            [0.14, 0.44],
+            [0.17, 0.95],
+            [0.42, 0.95],
+            [0.46, -0.4],
+            [0.5, -2],
+          ]
           for (let k = 1; k < face.length; k++) {
             const [x0, y0] = face[k - 1],
               [x1, y1] = face[k]
-            trim.quad(at(s0, a + side * x0, y0), at(s0, a + side * x1, y1), at(s1, b + side * x1, y1), at(s1, b + side * x0, y0), k === 4 ? 0xd8d4c6 : 0xb9b5a8)
+            trim.quad(
+              at(s0, a + side * x0, y0),
+              at(s0, a + side * x1, y1),
+              at(s1, b + side * x1, y1),
+              at(s1, b + side * x0, y0),
+              k === 4 ? 0xd8d4c6 : 0xb9b5a8,
+            )
           }
           trim.surface(0, 0.5)
           trim.beam(at(s0, a + side * 0.3, 1.25), at(s1, b + side * 0.3, 1.25), 0.055, 0x5d7e95, 5)
@@ -309,11 +380,24 @@ export class Scenery {
           trim.box(...at(s0, a + side * 0.3, 1.08), 0.08, 0.34, 0.08, 0x5d7e95)
         } else {
           trim.surface(0, 0.35)
-          const wave: [number, number][] = [[0.42, 0.05], [0.49, -0.03], [0.55, 0.04], [0.61, 0.04], [0.67, -0.03], [0.74, 0.05]]
+          const wave: [number, number][] = [
+            [0.42, 0.05],
+            [0.49, -0.03],
+            [0.55, 0.04],
+            [0.61, 0.04],
+            [0.67, -0.03],
+            [0.74, 0.05],
+          ]
           for (let k = 1; k < wave.length; k++) {
             const [y0, x0] = wave[k - 1],
               [y1, x1] = wave[k]
-            trim.quad(at(s0, a + side * x0, y0), at(s0, a + side * x1, y1), at(s1, b + side * x1, y1), at(s1, b + side * x0, y0), rail)
+            trim.quad(
+              at(s0, a + side * x0, y0),
+              at(s0, a + side * x1, y1),
+              at(s1, b + side * x1, y1),
+              at(s1, b + side * x0, y0),
+              rail,
+            )
           }
           trim.surface()
           place("post", s0, a + side * 0.06, roadY(s0), side > 0 ? 0 : Math.PI, 1)
@@ -327,7 +411,8 @@ export class Scenery {
     if (onSlip) {
       barrier((s) => (beyond(s) ? exitOffset(s - gore) + 3.6 : null), 1)
       barrier((s) => (beyond(s) && s > gore + 36 ? exitOffset(s - gore) - 3.6 : null), -1)
-      if (gore + 36 >= start && gore + 36 < start + 100) place("cushion", gore + 35, 8.05, roadY(gore + 35), 0, 1)
+      if (gore + 36 >= start && gore + 36 < start + 100)
+        place("cushion", gore + 35, 8.05, roadY(gore + 35), 0, 1)
     }
     if (twin) {
       barrier(() => -12.25, 1, "steel")
@@ -382,8 +467,16 @@ export class Scenery {
       for (let i = 0; i < zone.length / 4; i++) {
         const a = zone.s + i * 4,
           b = a + 4
-        for (const x of [c - 1.75, c + 1.6]) paint.quad(at(a, x, 0.02), at(a, x + 0.15, 0.02), at(b, x + 0.15, 0.02), at(b, x, 0.02), 0x5fe0a0)
-        if (i % 3 === 0) paint.quad(at(a, c - 1.7, 0.02), at(a, c + 1.7, 0.02), at(a + 0.3, c + 1.7, 0.02), at(a + 0.3, c - 1.7, 0.02), 0x5fe0a0)
+        for (const x of [c - 1.75, c + 1.6])
+          paint.quad(at(a, x, 0.02), at(a, x + 0.15, 0.02), at(b, x + 0.15, 0.02), at(b, x, 0.02), 0x5fe0a0)
+        if (i % 3 === 0)
+          paint.quad(
+            at(a, c - 1.7, 0.02),
+            at(a, c + 1.7, 0.02),
+            at(a + 0.3, c + 1.7, 0.02),
+            at(a + 0.3, c - 1.7, 0.02),
+            0x5fe0a0,
+          )
       }
       own(paint.add(chunk.root, this.solid), false)
     }
@@ -402,18 +495,23 @@ export class Scenery {
       if (s < start || s >= start + 100) return
       const wide = 7.9 + exitOpen(s, exits) * 4.15 + 0.5
       trim.surface(0, 0.3)
-      trim.part(...at(s, 0, 0), () => {
-        for (const x of [-8.4, wide]) {
-          trim.rod([x, -0.3, -0.3], [x, 8.3, -0.3], 0.2, 0x5d7489, 8)
-          trim.rod([x, -0.3, -0.3], [x, 0.4, -0.3], 0.36, 0x9a9a94, 8)
-        }
-        for (const y of [6.9, 8.1]) trim.beam([-8.4, y, -0.3], [wide, y, -0.3], 0.1, 0x6c8298, 6)
-        for (let i = 0; i < 10; i++) {
-          const x0 = -8.4 + ((wide + 8.4) * i) / 10,
-            x1 = -8.4 + ((wide + 8.4) * (i + 1)) / 10
-          trim.beam([x0, i % 2 ? 8.1 : 6.9, -0.3], [x1, i % 2 ? 6.9 : 8.1, -0.3], 0.05, 0x6c8298, 4)
-        }
-      }, 0, yaw(s))
+      trim.part(
+        ...at(s, 0, 0),
+        () => {
+          for (const x of [-8.4, wide]) {
+            trim.rod([x, -0.3, -0.3], [x, 8.3, -0.3], 0.2, 0x5d7489, 8)
+            trim.rod([x, -0.3, -0.3], [x, 0.4, -0.3], 0.36, 0x9a9a94, 8)
+          }
+          for (const y of [6.9, 8.1]) trim.beam([-8.4, y, -0.3], [wide, y, -0.3], 0.1, 0x6c8298, 6)
+          for (let i = 0; i < 10; i++) {
+            const x0 = -8.4 + ((wide + 8.4) * i) / 10,
+              x1 = -8.4 + ((wide + 8.4) * (i + 1)) / 10
+            trim.beam([x0, i % 2 ? 8.1 : 6.9, -0.3], [x1, i % 2 ? 6.9 : 8.1, -0.3], 0.05, 0x6c8298, 4)
+          }
+        },
+        0,
+        yaw(s),
+      )
       trim.surface()
       board(s, -2.9, 7.3, 6.2, 2.7, left)
       board(s, wide - 4.1, 7.3, 6.2, 2.7, right)
@@ -424,27 +522,44 @@ export class Scenery {
       const next = biomes[route.at(seg + 1)].name,
         out = biomes[route.exitOf(seg)].name
       const inside = (s: number) => s >= start && s < start + 100
-      if (inside(base + 905)) gantry(base + 905, sign("ahead", next, "直行"), sign("exit", out, "右侧出口 300 m"))
-      if (inside(base + 1205)) gantry(base + 1205, sign("ahead", next, "直行"), sign("exit", out, "右侧出口"))
+      if (inside(base + 905))
+        gantry(base + 905, sign("ahead", next, "直行"), sign("exit", out, "右侧出口 300 m"))
+      if (inside(base + 1205))
+        gantry(base + 1205, sign("ahead", next, "直行"), sign("exit", out, "右侧出口"))
     }
     const welcome = base + 64
     if (welcome >= start && welcome < start + 100 && start >= 0) {
       const b = biomes[route.at(seg)]
       board(welcome, 11.2, 3.5, 4.4, 1.92, sign("welcome", b.name, b.en))
       trim.surface(0, 0.3)
-      for (const x of [9.7, 12.7]) trim.rod(at(welcome, x, -0.6), at(welcome, x, 3.6), 0.1, 0x5d7489, 6)
+      for (const x of [9.7, 12.7])
+        trim.rod(at(welcome + 0.28, x, -0.6), at(welcome + 0.28, x, 3.6), 0.1, 0x5d7489, 6)
       trim.surface()
     }
     if (zone)
-      for (const [s, text] of [[zone.s - 700, "700 m"], [zone.s - 250, "250 m  请靠右减速"]] as const)
+      for (const [s, text] of [
+        [zone.s - 700, "700 m"],
+        [zone.s - 250, "250 m  请靠右减速"],
+      ] as const)
         if (s >= start && s < start + 100) {
           board(s, 11.4, 3.7, 4.6, 2, sign("plain", "云眠服务区", text))
-          for (const x of [9.9, 12.9]) trim.rod(at(s, x, -0.6), at(s, x, 3.6), 0.1, 0x5d7489, 6)
+          for (const x of [9.9, 12.9])
+            trim.rod(at(s + 0.28, x, -0.6), at(s + 0.28, x, 3.6), 0.1, 0x5d7489, 6)
         }
     own(trim.add(chunk.root, this.solid), true)
     for (const [name, list] of spots) {
       const p = prop(name)
-      const m = new T.InstancedMesh(p.geometry, name === "tuft" || name === "flowers" ? this.grass : p.sway ? this.plants : name === "lighthouse" || name.startsWith("tower") ? this.shiny : this.solid, list.length)
+      const m = new T.InstancedMesh(
+        p.geometry,
+        name === "tuft" || name === "flowers"
+          ? this.grass
+          : p.sway
+            ? this.plants
+            : name === "lighthouse" || name.startsWith("tower")
+              ? this.shiny
+              : this.solid,
+        list.length,
+      )
       const tinted = list.some((q) => q.c)
       list.forEach((q, i) => {
         m.setMatrixAt(i, q.m)
@@ -464,7 +579,12 @@ export class Scenery {
     let budget = jumped ? 12 : 1
     const first = Math.floor((s - (back ? AHEAD : BEHIND)) / CHUNK),
       last = Math.floor((s + (back ? BEHIND : AHEAD)) / CHUNK)
-    const key = (i: number) => this.planId + ":" + this.plan.route.at(segmentOf(i * CHUNK + 1)) + ":" + this.plan.route.at(segmentOf(i * CHUNK + 1) + 1)
+    const key = (i: number) =>
+      this.planId +
+      ":" +
+      this.plan.route.at(segmentOf(i * CHUNK + 1)) +
+      ":" +
+      this.plan.route.at(segmentOf(i * CHUNK + 1) + 1)
     for (const [i, c] of this.chunks)
       if (i < first || i > last || c.key !== key(i)) {
         c.free(this.scene)
@@ -492,7 +612,11 @@ export class Scenery {
     if (l > SEGMENT / 2) U.uLampZone.value.set((seg + 1) * SEGMENT, half(power(seg)), half(power(seg + 1)))
     else U.uLampZone.value.set(seg * SEGMENT, half(power(seg - 1)), half(power(seg)))
     if (U.uLampOn.value > 0.03)
-      for (let k = Math.ceil((s - (back ? 420 : 110)) / LAMP_GAP) * LAMP_GAP; k < s + (back ? 110 : 420); k += LAMP_GAP) {
+      for (
+        let k = Math.ceil((s - (back ? 420 : 110)) / LAMP_GAP) * LAMP_GAP;
+        k < s + (back ? 110 : 420);
+        k += LAMP_GAP
+      ) {
         const p = looks[this.plan.route.biome(k).id].lamps
         if (!p || (p < 0.5 && (k / LAMP_GAP) % 2)) continue
         const open = exitOpen(k, this.plan.exits) > 0
@@ -518,7 +642,11 @@ export class Scenery {
       for (const r of c.stacks)
         for (let i = 0; i < 12 && puffs < 90; i++) {
           const t = (this.time * 0.085 + i / 12 + hash(r.s) * 3) % 1
-          dot.position.set(r.x + t * 17 + Math.sin(i * 3 + t * 4) * 1.2, r.y + 34.5 + t * 21, r.z + Math.cos(i * 5) * t * 5)
+          dot.position.set(
+            r.x + t * 17 + Math.sin(i * 3 + t * 4) * 1.2,
+            r.y + 34.5 + t * 21,
+            r.z + Math.cos(i * 5) * t * 5,
+          )
           dot.rotation.set(i, t * 2, i * 2)
           dot.scale.setScalar((1 + t * 6) * Math.min(1, t * 9) * (1 - smooth(0.72, 1, t)) + 0.001)
           dot.updateMatrix()
@@ -529,12 +657,21 @@ export class Scenery {
     this.smoke.count = puffs
     this.rotors.instanceMatrix.needsUpdate = this.smoke.instanceMatrix.needsUpdate = true
     // A loose flock circles ahead of the car in open country.
-    const flock = biome === "wind" || biome === "causeway" || biome === "maple" || biome === "airport" || biome === "twin"
+    const flock =
+      biome === "wind" ||
+      biome === "causeway" ||
+      biome === "maple" ||
+      biome === "airport" ||
+      biome === "twin"
     this.birds.count = flock && U.uNight.value < 0.5 ? 14 : 0
     for (let i = 0; i < this.birds.count; i++) {
       const a = this.time * 0.16 + i * 0.13 + hash(i) * 0.3,
         r = 46 + hash(i, 1) * 16
-      dot.position.set(roadX(s + 130) + Math.cos(a) * r + 12, roadY(s) + 25 + hash(i, 2) * 8 + Math.sin(this.time + i), -s - 130 + Math.sin(a) * r)
+      dot.position.set(
+        roadX(s + 130) + Math.cos(a) * r + 12,
+        roadY(s) + 25 + hash(i, 2) * 8 + Math.sin(this.time + i),
+        -s - 130 + Math.sin(a) * r,
+      )
       dot.rotation.set(0, -a, Math.sin(this.time * 7 + i * 2) * 0.35)
       dot.scale.set(1, 1 + Math.sin(this.time * 9 + i) * 0.9, 1)
       dot.updateMatrix()
@@ -555,7 +692,10 @@ export class Scenery {
     const look = looks[biome].ridge
     const jump = this.ridgeFor === null
     this.ridge.position.set(camera.position.x, 0, camera.position.z)
-    this.ridge.material.uniforms.uTint.value.lerp(this.shiftColor.setHex(look.color), jump ? 1 : 1 - Math.exp(-dt * 0.9))
+    this.ridge.material.uniforms.uTint.value.lerp(
+      this.shiftColor.setHex(look.color),
+      jump ? 1 : 1 - Math.exp(-dt * 0.9),
+    )
     this.ridgeFor = biome
     const pos = this.ridge.geometry.getAttribute("position") as T.BufferAttribute,
       n = pos.count / 4
@@ -571,8 +711,12 @@ export class Scenery {
           return mix(a, b, smooth(0.9, 1, u))
         }
         const goal = look.city
-          ? look.height * (k ? 0.3 : 0.45) * (0.35 + clamp(hash(Math.floor((i % (n - 1)) / 2), 3 + k)) ** 2 * 1.5)
-          : look.height * (k ? 0.55 : 1) * (0.5 + 0.36 * w(9, 31) * look.rough + 0.16 * w(33, 37) * look.rough)
+          ? look.height *
+            (k ? 0.3 : 0.45) *
+            (0.35 + clamp(hash(Math.floor((i % (n - 1)) / 2), 3 + k)) ** 2 * 1.5)
+          : look.height *
+            (k ? 0.55 : 1) *
+            (0.5 + 0.36 * w(9, 31) * look.rough + 0.16 * w(33, 37) * look.rough)
         const now = this.peaks[j],
           next = jump ? goal : now + (goal - now) * (1 - Math.exp(-dt * 0.9))
         if (Math.abs(next - now) > 0.02) moved = true

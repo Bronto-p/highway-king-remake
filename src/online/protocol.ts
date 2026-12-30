@@ -1,5 +1,14 @@
 import { cars, finishes } from "../game/cars"
-import { Drive, neutral, standard, type Command, type Controls, type Gear, type Knock, type Outcome } from "../game/drive"
+import {
+  Drive,
+  neutral,
+  standard,
+  type Command,
+  type Controls,
+  type Gear,
+  type Knock,
+  type Outcome,
+} from "../game/drive"
 import { LANES } from "../game/road"
 
 export const REJOIN_MS = 18000
@@ -90,8 +99,19 @@ export type Response =
   | { t: "frame"; state: Snapshot }
   | { t: "error"; message: string; fatal: boolean }
 
-export const defaults = (): Rules => ({ smash: false, race: true, car: -1, flow: 2, cap: 300, ramps: 1000, weather: 0, clock: 0, open: false })
-const whole = (n: unknown, min: number, max: number) => typeof n === "number" && Number.isInteger(n) && n >= min && n <= max
+export const defaults = (): Rules => ({
+  smash: false,
+  race: true,
+  car: -1,
+  flow: 2,
+  cap: 300,
+  ramps: 1000,
+  weather: 0,
+  clock: 0,
+  open: false,
+})
+const whole = (n: unknown, min: number, max: number) =>
+  typeof n === "number" && Number.isInteger(n) && n >= min && n <= max
 export function legalRules(r: unknown): r is Rules {
   const x = r as Rules
   return (
@@ -107,8 +127,18 @@ export function legalRules(r: unknown): r is Rules {
   )
 }
 export const legalControls = (m: Controls) =>
-  Number.isFinite(m.turn) && Math.abs(m.turn) <= 1 && [m.gas, m.brake, m.fly, m.front, m.rear].every((b) => typeof b === "boolean")
-export const copyControls = (m: Controls): Controls => ({ ...neutral(), gas: m.gas, brake: m.brake, turn: m.turn, fly: m.fly, front: m.front, rear: m.rear })
+  Number.isFinite(m.turn) &&
+  Math.abs(m.turn) <= 1 &&
+  [m.gas, m.brake, m.fly, m.front, m.rear].every((b) => typeof b === "boolean")
+export const copyControls = (m: Controls): Controls => ({
+  ...neutral(),
+  gas: m.gas,
+  brake: m.brake,
+  turn: m.turn,
+  fly: m.fly,
+  front: m.front,
+  rear: m.rear,
+})
 
 export function onlineDrive(seed: number, rules: Rules, driver: Outfit, slot: number) {
   const base = cars[driver.car]
@@ -131,7 +161,8 @@ export function onlineDrive(seed: number, rules: Rules, driver: Outfit, slot: nu
   return d
 }
 export function standings(players: Member[], rules: Rules) {
-  const order = (p: Member) => (p.result === "finish" ? 0 : p.result === "left" ? 3 : p.result === "wreck" ? 2 : 1)
+  const order = (p: Member) =>
+    p.result === "finish" ? 0 : p.result === "left" ? 3 : p.result === "wreck" ? 2 : 1
   return [...players].sort((a, b) => {
     if (rules.smash && !rules.race) return b.score - a.score || a.slot - b.slot
     if (!rules.race) return b.trip - a.trip || a.slot - b.slot
