@@ -6,15 +6,94 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no"
     />
-    <meta name="theme-color" content="#112738" />
-    <title>潮汐公路 · Tidal Highway</title>
+    <meta name="theme-color" content="#14262b" />
+    <title>公路新王</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #14262b;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
+        color: #ecd9a9;
+        background: #14262b;
+        font: 600 15px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+        letter-spacing: 0.12em;
+        transition: opacity 0.45s;
+      }
+      #loading svg {
+        width: 132px;
+      }
+      #loading p {
+        margin: 0;
+      }
+      #loading u {
+        width: 168px;
+        height: 3px;
+        border-radius: 2px;
+        overflow: hidden;
+        background: #ecd9a933;
+      }
+      #loading i {
+        display: block;
+        height: 100%;
+        background: #ecd9a9;
+        transform-origin: left;
+        animation: load 1.6s cubic-bezier(0.1, 0.6, 0.3, 1) both;
+      }
+      #loading.gone {
+        opacity: 0;
+        pointer-events: none;
+      }
+      @keyframes load {
+        from {
+          transform: scaleX(0.05);
+        }
+        to {
+          transform: scaleX(0.94);
+        }
+      }
+    </style>
     <script src="//s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js" async></script>
   </head>
   <body>
-    <canvas id="world" aria-label="海港高架驾驶场景"></canvas>
-    <div id="fx"></div>
-    <main id="app"></main>
-    <noscript>请开启 JavaScript 后再驾驶。</noscript>
+    <div id="loading">
+      <svg viewBox="0 0 160 160" aria-hidden="true">
+        <circle cx="80" cy="80" r="75" fill="#1f3d43" stroke="#ecd9a9" stroke-width="4" />
+        <clipPath id="disc"><circle cx="80" cy="80" r="69" /></clipPath>
+        <g clip-path="url(#disc)">
+          <path fill="#2f5d62" d="M0 0h160v84H0z" />
+          <circle cx="80" cy="66" r="25" fill="#f2b45c" />
+          <path fill="#244a50" d="m0 86 26-24 20 16 22-26 24 28 21-18 47 26v80H0z" />
+          <path fill="#172c31" d="M70 82h20l44 80H26z" />
+          <path fill="#ecd9a9" d="M78.500 88h3l1 8h-5zM77 102h6l1.500 12h-9zM75 121h10l2.500 20h-15z" />
+          <path fill="#e5624a" d="M55 111q1-14 8-15h34q7 1 8 15l5 4v19H50v-19z" />
+          <path fill="#20343a" d="M61 111q1-10 6-10h26q5 0 6 10z" />
+          <path fill="#ffe9b8" d="M53 117h13v7H53zM94 117h13v7H94z" />
+          <path fill="#16262a" d="M53 134h13v8H53zM94 134h13v8H94zM70 118h20v6H70z" />
+        </g>
+      </svg>
+      <p>道路千万条，安全第一条</p>
+      <u><i></i></u>
+    </div>
+    <div id="stage">
+      <canvas id="world" aria-label="公路驾驶画面"></canvas>
+      <div id="fx" aria-hidden="true"><i class="hurt"></i><i class="lid up"></i><i class="lid down"></i><i class="fade"></i></div>
+      <div id="labels" aria-hidden="true"></div>
+      <main id="app"></main>
+      <output class="toast" id="toast" hidden></output>
+    </div>
+    <noscript>请开启 JavaScript 后再上路。</noscript>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

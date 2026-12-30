@@ -1,7 +1,7 @@
-import { neutral, type Controls } from "../game/drive"
+import { neutral, type Command, type Controls } from "../game/drive"
 import { REJOIN_MS, type Request, type Response, type Snapshot, type Ticket } from "./protocol"
 
-const ticketKey = "tidal_race_v1"
+const ticketKey = "new_king_race_v1"
 export function roomEndpoint() {
   const configured = import.meta.env.VITE_ROOM_URL as string | undefined
   if (configured) {
@@ -165,13 +165,18 @@ export class RaceLink {
       now - this.sent < 120 &&
       prev.gas === input.gas &&
       prev.brake === input.brake &&
-      prev.boost === input.boost &&
+      prev.fly === input.fly &&
+      prev.front === input.front &&
+      prev.rear === input.rear &&
       Math.abs(prev.turn - input.turn) < 0.012
     )
       return
     this.sent = now
     this.input = { ...input }
     this.send({ t: "input", seq: ++this.seq, ...this.input })
+  }
+  command(c: Command) {
+    this.send({ t: "cmd", c })
   }
   clearControls() {
     this.sent = -Infinity

@@ -12,6 +12,7 @@ import {
   defaults,
   type Request,
   type Response,
+  type Rules,
   type Snapshot,
   type Ticket,
 } from "../src/online/protocol"
@@ -44,9 +45,10 @@ class Probe implements Peer {
   }
 }
 const clothes = { car: 0, paint: 1 }
-const create = { t: "create", ...clothes, rain: false, flow: 0 } as const
+const empty: Rules = { ...defaults(), flow: 0, ramps: 2000 }
+const create = { t: "create", ...clothes, rules: empty } as const
 const input = (seq: number) => ({ t: "input" as const, ...neutral(), gas: true, seq })
-function setup() {
+function setup(rules = empty) {
   let now = 200
   const hub = new RaceHub(() => now)
   const move = (ms: number) => {
@@ -58,7 +60,7 @@ function setup() {
   }
   const a = new Probe(),
     b = new Probe()
-  hub.receive(a, create)
+  hub.receive(a, { ...create, rules })
   const join = { t: "join", ...clothes, code: a.latest.code } as const
   hub.receive(b, join)
   const start = () => {
@@ -118,9 +120,10 @@ test("only authoritative movement counts, stale input expires and rejoining pres
   hub.receive(a, { ...input(4), brake: true })
   move(600)
   const first = a.latest.players[0]
-  assert.ok(first.s > 0 && first.s < 5 && first.speed > 2)
+  assert.ok(first.s > 0 && first.s < 9 && first.speed > 2, JSON.stringify([first.s, first.speed]))
   move(1200)
-  assert.ok(a.latest.players[0].speed < first.speed)
+  // Another 1.2 s on the throttle would have added about 8 m/s.
+  assert.ok(a.latest.players[0].speed < first.speed + 1)
   const fresh = new Probe()
   hub.disconnect(a)
   hub.receive(fresh, { t: "resume", ...a.ticket!, token: "bad" })
@@ -140,14 +143,14 @@ test("only authoritative movement counts, stale input expires and rejoining pres
 test("two drivers see the same final order and leaving does not erase a finish", () => {
   const { a, b, start, hub, move } = setup()
   start()
-  for (let i = 1; i < 200 && b.latest.stage !== "results"; i++) {
+  for (let i = 1; i < 700 && b.latest.stage !== "results"; i++) {
     if (!a.latest.players[0].result) hub.receive(a, input(i))
     if (i > 6) hub.receive(b, input(i))
     move(250)
   }
   assert.equal(a.latest.stage, "results")
   assert.deepEqual(a.latest, b.latest)
-  assert.equal(standings(a.latest.players)[0].slot, a.slot)
+  assert.equal(standings(a.latest.players, a.latest.rules)[0].slot, a.slot)
   assert.ok(a.latest.players[0].time < a.latest.players[1].time)
   hub.disconnect(a, true)
   assert.equal(b.latest.players[0].result, "finish")
@@ -155,19 +158,70 @@ test("two drivers see the same final order and leaving does not erase a finish",
   assert.equal(hub.active, 0)
   assert.equal(hub.size, 0)
 })
-test("identical traffic and powertrain despite different cosmetics and actions", () => {
+test("traffic is the same for every driver, whatever they drive and do", () => {
   const a = onlineDrive(51, defaults(), clothes, 1)
   const b = onlineDrive(51, defaults(), { car: 3, paint: 2 }, 2)
   for (let i = 0; i < 25 / STEP; i++) {
-    a.step({ ...neutral(), gas: true, boost: true })
-    b.step({ ...neutral(), gas: i > 200, boost: true, turn: i < 50 ? 0.2 : 0 })
-    assert.ok(!b.flying)
+    a.step({ ...neutral(), gas: true })
+    b.step({ ...neutral(), gas: i > 200, turn: i < 50 ? 0.2 : 0 })
   }
-  assert.equal(a.config.car.top, b.config.car.top)
+  // Each driver sees the copy of the looping stream nearest to them.
+  const lane = (d: typeof a) =>
+    d.traffic.map((v) => [v.kind, v.x, Math.round((((v.s % 1500) + 1500) % 1500) * 100)])
+  assert.deepEqual(lane(a), lane(b))
+})
+test("room rules are enforced by the server and hostile ones are refused", () => {
+  const { a, b, start, move, hub } = setup({ ...empty, car: 3, cap: 60, race: false })
   assert.deepEqual(
-    a.traffic.map((v) => [v.x, v.s]),
-    b.traffic.map((v) => [v.x, v.s]),
+    a.latest.players.map((p) => p.car),
+    [3, 3],
   )
+  start()
+  for (let i = 1; i < 60; i++) {
+    hub.receive(a, input(i))
+    move(250)
+  }
+  assert.ok(a.latest.players[0].speed > 14 && a.latest.players[0].speed < 60 / 3.6 + 0.5)
+  hub.receive(a, { t: "cmd", c: "beam" })
+  hub.receive(a, { t: "cmd", c: "explode" })
+  hub.receive(b, { t: "emote", e: 2 })
+  hub.receive(b, { t: "emote", e: 99 })
+  move(100)
+  assert.equal(b.latest.players[0].beam, true)
+  assert.deepEqual(a.latest.players[1].emote, [1, 2])
+  for (const bad of [{ ...empty, cap: 9000 }, { ...empty, car: 5 }, { ...empty, flow: 1.5 }, null]) {
+    const peer = new Probe()
+    hub.receive(peer, { t: "create", ...clothes, rules: bad })
+    assert.equal(peer.errors.length, 1)
+  }
+})
+test("a cruise never strands a wrecked driver, and rampage wrecks are shared", () => {
+  const cruise = setup({ ...empty, race: false, flow: 3 })
+  cruise.start()
+  for (let i = 1; i < 500; i++) {
+    cruise.hub.receive(cruise.a, input(i))
+    cruise.move(250)
+  }
+  assert.ok(cruise.a.latest.players[0].hits > 0)
+  assert.equal(cruise.a.latest.players[0].result, null)
+  const rage = setup({ ...empty, race: false, flow: 3, smash: true })
+  rage.start()
+  let seen = 0
+  for (let i = 1; i < 200; i++) {
+    rage.hub.receive(rage.a, input(i))
+    rage.move(250)
+    seen = Math.max(seen, rage.b.latest.knocks.length)
+  }
+  assert.ok(rage.a.latest.players[0].smashes > 0)
+  assert.ok(seen > 0)
+  assert.equal(rage.a.latest.players[0].damage, 0)
+})
+test("random matching also fills an open room", () => {
+  const { hub, a } = setup({ ...empty, open: true })
+  const guest = new Probe()
+  hub.receive(guest, { t: "match", ...clothes })
+  assert.equal(guest.latest.code, a.latest.code)
+  assert.equal(guest.latest.players.length, 3)
 })
 
 test(

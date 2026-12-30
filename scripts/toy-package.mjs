@@ -56,7 +56,7 @@ expect(
   "Missing asynchronous Bilibili Toy SDK",
 )
 for (const [, ref] of index.matchAll(/(?:src|href)="([^"]+)"/g)) {
-  if (ref === sdk) continue
+  if (ref === sdk || ref === "data:,") continue
   expect(
     ref.startsWith("./") && files[ref.slice(2)] !== undefined,
     "Broken or non-relative entry URL: " + ref,

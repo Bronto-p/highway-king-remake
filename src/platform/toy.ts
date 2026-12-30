@@ -1,5 +1,5 @@
 import { encode, parseProgress, Profile, storageKey, scoreCap } from "../game/profile"
-import { dayKey } from "../game/events"
+import { dayKey } from "../game/modes"
 import { clamp } from "../game/road"
 
 type SafeArea = Record<"top" | "right" | "bottom" | "left", number>

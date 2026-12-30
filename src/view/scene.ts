@@ -1,278 +1,560 @@
 import * as T from "three"
-import { Drive } from "../game/drive"
-import { clamp, damp, grade, roadX, roadY, yaw } from "../game/road"
+import { cars } from "../game/cars"
+import { Drive, neutral, skyAt, standard, STEP, type DriveEvent } from "../game/drive"
+import { clamp, damp, grade, LANES, mix, roadX, roadY, yaw } from "../game/road"
 import { Atmosphere } from "./atmosphere"
-import { basic, MeshBatch } from "./mesh"
-import { Harbor, TireFx } from "./harbor"
-import { Scenery } from "./scenery"
-import { PlayerCar, reflections, TrafficView } from "./vehicle"
+import { Cabins } from "./cabin"
+import { Contacts, Effects } from "./effects"
+import { Glows, prepareLight, U } from "./light"
+import { Scenery, type Plan } from "./scenery"
+import { Bubble, PlayerCar, StoryProps, TrafficView } from "./vehicle"
 
-export type CameraMode = "garage" | "chase" | "cabin"
-class Cabin {
-  readonly root = new T.Group()
-  private wheel = new T.Group()
-  constructor(camera: T.Camera) {
-    camera.add(this.root)
-    const b = new MeshBatch(),
-      dash = 0x172332,
-      glass = 0x354655
-    b.box(0, -0.594, -0.91, 3.9, 0.48, 0.48, dash)
-    b.box(0, -0.383, -0.794, 3.9, 0.025, 0.23, glass)
-    b.box(0, -0.437, -0.675, 3.92, 0.011, 0.025, 0x73dde0)
-    b.box(0, -0.561, -0.635, 3.86, 0.185, 0.125, 0x111a27)
-    b.box(0, -0.379, -0.722, 0.44, 0.175, 0.159, 0x0a1822)
-    for (let i = -14; i <= 14; i++) {
-      if (Math.abs(i) < 7) continue
-      const a = (i / 14) * 1.2
-      b.box(
-        Math.sin(a) * 0.177,
-        -0.37 + 0.067 * Math.cos(a),
-        -0.637,
-        0.005,
-        i % 3 ? 0.012 : 0.021,
-        0.004,
-        i > 9 ? 0xff6245 : 0xc4edef,
-      )
-    }
-    for (let side of [-1, 1]) {
-      for (let j = 0; j < 5; j++)
-        b.box(side * 0.406, -0.414 + j * 0.012, -0.661, 0.152, 0.006, 0.013, 0x080e16)
-      b.beam([side * 0.32, -0.343, -1.1], [side * 0.645, -0.346, -1.103], 0.01, 0x151820, 4)
-      b.beam([side * 0.48, -0.343, -1.08], [side * 0.82, -0.346, -1.14], 0.008, 0x151820, 4)
-    }
-    b.add(this.root, basic())
-    const ring = new T.Mesh(
-      new T.TorusGeometry(0.148, 0.016, 8, 48),
-      new T.MeshPhongMaterial({ color: 0x18222a }),
-    )
-    this.wheel.add(ring)
-    const spokes = new MeshBatch()
-    for (let i = 0; i < 3; i++) {
-      const a = [0, Math.PI, Math.PI * 1.5][i]
-      spokes.beam([0, 0, 0], [Math.cos(a) * 0.145, Math.sin(a) * 0.145, 0], 0.017, 0x82919a)
-    }
-    spokes.box(0, 0, 0.02, 0.108, 0.082, 0.028, 0x1e2a34)
-    spokes.box(0, 0, 0.037, 0.046, 0.008, 0.002, 0x6af1dd)
-    spokes.box(0, 0.15, 0.005, 0.014, 0.033, 0.026, 0xff6128)
-    spokes.add(this.wheel, basic())
-    this.root.add(this.wheel)
-    this.wheel.position.set(0, -0.322, -0.509)
-  }
-  update(d: Drive, camera: T.PerspectiveCamera, showWheel: boolean) {
-    this.wheel.visible = showWheel
-    const scale = Math.tan((camera.fov * Math.PI) / 360)
-    this.root.scale.set(1, scale * 1.6, 1)
-    this.root.scale.x = Math.min(1.24, scale * camera.aspect * 1.5)
-    this.wheel.rotation.z = -d.steer * 1.05
-  }
-}
-
+export type CameraMode = "home" | "garage" | "chase" | "cabin"
+const lampWhite = new T.Color(0xfff1d2)
 export class World {
   readonly scene = new T.Scene()
-  readonly camera = new T.PerspectiveCamera(55, 1, 0.056, 940)
+  readonly camera = new T.PerspectiveCamera(55, 1, 0.05, 1600)
   readonly renderer: T.WebGLRenderer
+  readonly glows: Glows
+  readonly contacts: Contacts
   car: PlayerCar
   private readonly fleet = new Map<string, PlayerCar>()
-  private readonly reflection = reflections()
-  private readonly traffic: TrafficView
-  private readonly harbor = new Harbor(this.scene)
-  private readonly tireFx = new TireFx(this.scene)
-  private readonly road: Scenery
   private readonly air: Atmosphere
-  private readonly cabin = new Cabin(this.camera)
-  private readonly ambient = new T.HemisphereLight(0xdcefff, 0xc0a18b, 1.5)
-  private readonly sun = new T.DirectionalLight(0xfff0d8, 2.1)
-  private readonly sunlight = new T.Vector3(10, 14, -6)
+  private readonly road: Scenery
+  private readonly traffic: TrafficView
+  private readonly props: StoryProps
+  private readonly fx: Effects
+  private readonly cabins: Cabins
+  private readonly bubble: Bubble
+  private readonly stage: Drive
+  private readonly quay: Drive
+  private readonly rear = new T.PerspectiveCamera(34, 2.4, 0.3, 700)
+  private readonly glass: T.WebGLRenderTarget
+  private readonly pane = new T.Scene()
+  private readonly flat = new T.OrthographicCamera(0, 1, 1, 0, -1, 1)
+  private readonly quad: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
   private readonly aim = new T.Vector3()
-  private readonly homeDrive: Drive
-  private aspect = 1
+  private readonly forward = new T.Vector3()
+  private readonly point = new T.Vector3()
+  private readonly before = { mode: "home" as CameraMode, s: 0 }
+  private turn = 0
   private eyeX = 0
-  private lastMode: CameraMode = "garage"
+  private reach = 0
+  private drop = 0
   private clock = 0
   private kick = 0
-  private rain = false
+  private frame = 0
   private dpr = 1
   private cap = 1.5
   private slow = 0
   private fast = 0
-  private allowScaling = true
+  private scaling = true
+  private rich = true
   private w = 0
   private h = 0
-  constructor(
-    readonly canvas: HTMLCanvasElement,
-    d: Drive,
-  ) {
+  // Garage orbit, driven by dragging.
+  orbit = 0.62
+  private orbitNow = 0.62
+  hour = 18.05 // on the menu street
+  // The part of the screen the menu leaves free, in fractions of its size.
+  free = { x: 0, y: 0, w: 1, h: 1 }
+  mirror: { x: number; y: number; w: number; h: number } | null = null
+  // Other drivers in an online room add their cars here.
+  peers?: (dt: number) => void
+  constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new T.WebGLRenderer({
       canvas,
       antialias: true,
       alpha: false,
       powerPreference: "high-performance",
     })
-    performance.mark("tidal-webgl")
+    this.renderer.toneMapping = T.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 0.92
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = T.PCFShadowMap
-    this.sun.castShadow = true
-    this.sun.shadow.mapSize.setScalar(512)
-    Object.assign(this.sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 0.1, far: 64 })
-    this.sun.shadow.camera.updateProjectionMatrix()
-    this.sun.shadow.normalBias = 0.025
-    this.sun.shadow.bias = -0.0006
-    this.sun.shadow.radius = 2
-    this.scene.add(this.sun.target)
-    this.scene.add(this.camera, this.ambient, this.sun)
+    this.renderer.autoClear = false
+    prepareLight()
     this.air = new Atmosphere(this.scene)
-    performance.mark("tidal-sky")
-    this.road = new Scenery(this.scene)
-    performance.mark("tidal-road")
-    this.car = new PlayerCar(this.scene, this.reflection, d.config.car.id)
-    this.fleet.set(this.car.id, this.car)
+    const { sun } = this.air
+    sun.castShadow = true
+    sun.shadow.mapSize.setScalar(2048)
+    Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 1, far: 190 })
+    sun.shadow.normalBias = 0.14
+    sun.shadow.bias = -0.0014
+    sun.shadow.radius = 2.4
+    this.scene.add(this.camera)
+    this.glows = new Glows(this.scene)
+    this.contacts = new Contacts(this.scene)
+    this.road = new Scenery(this.scene, this.air)
     this.traffic = new TrafficView(this.scene)
-    this.homeDrive = new Drive({ ...d.config, traffic: 0 })
-    this.homeDrive.s = 374
-    this.setWeather(d.config.rain)
+    this.props = new StoryProps(this.scene)
+    this.fx = new Effects(this.scene)
+    this.cabins = new Cabins(this.camera)
+    this.bubble = new Bubble(this.scene)
+    this.car = this.fetch(cars[0].id)
+    this.glass = new T.WebGLRenderTarget(512, 208, { type: T.HalfFloatType, samples: 2 })
+    this.quad = new T.Mesh(
+      new T.PlaneGeometry(1, 1),
+      new T.MeshBasicMaterial({ map: this.glass.texture, side: T.DoubleSide }),
+    )
+    this.quad.position.set(0.5, 0.5, 0)
+    this.quad.scale.x = -1
+    this.pane.add(this.quad)
+    // The menu plays over a live city street with its own traffic.
+    this.stage = new Drive({
+      ...standard(),
+      seed: 11,
+      only: "city",
+      clock: "dusk",
+      weather: "clear",
+      traffic: 1.15,
+      ramps: 0,
+      exits: false,
+    })
+    this.stage.autopilot = true
+    this.stage.speed = 19
+    this.stage.x = LANES[1]
+    // The garage parks on the sea causeway, where nothing blocks the light or the camera.
+    this.quay = new Drive({
+      ...standard(),
+      only: "causeway",
+      clock: "day",
+      weather: "clear",
+      traffic: 0,
+      ramps: 0,
+      exits: false,
+    })
+    this.quay.s = 455
     this.resize()
   }
   get ratio() {
     return this.dpr
+  }
+  private fetch(id: string) {
+    let car = this.fleet.get(id)
+    if (!car) this.fleet.set(id, (car = new PlayerCar(this.scene, id)))
+    return car
   }
   resize() {
     const w = this.canvas.clientWidth || innerWidth,
       h = this.canvas.clientHeight || innerHeight
     this.w = w
     this.h = h
-    this.aspect = w / h
-    this.cap = Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(1450000 / (w * h)))
-    this.dpr = this.cap
+    this.cap = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2300000 / (w * h)))
+    this.dpr = this.scaling ? Math.min(this.cap, Math.max(1, this.cap)) : this.cap
     this.renderer.setPixelRatio(this.dpr)
     this.renderer.setSize(w, h, false)
-    this.camera.aspect = this.aspect
+    this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
     this.slow = this.fast = 0
   }
-  setWeather(wet: boolean) {
-    this.rain = wet
-    this.air.weather(wet)
-    this.road.weather(wet)
-    this.sun.color.setHex(wet ? 0xd8ecff : 0xfff0d8)
-    this.sun.intensity = wet ? 1.12 : 2.45
-    this.ambient.intensity = wet ? 1.01 : 1.41
-    this.ambient.color.setHex(wet ? 0xb4d4ff : 0xdcefff)
-  }
-  burst(d: Drive) {
-    this.tireFx.burst(d)
-  }
-  impact(power: number) {
-    this.kick = power
-  }
-  quality(auto: boolean) {
-    if (this.allowScaling === auto) return
-    this.allowScaling = auto
+  // The light setting: shadows and full resolution on, or a lighter picture for weak devices.
+  quality(rich: boolean) {
+    if (this.rich === rich) return
+    this.rich = rich
+    this.renderer.shadowMap.enabled = rich
+    this.air.sun.castShadow = rich
+    this.scene.traverse((o) => {
+      if (o instanceof T.Mesh)
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true
+    })
     this.resize()
   }
   private adaptive(dt: number) {
-    if (!this.allowScaling || dt <= 0) return
+    if (!this.scaling || dt <= 0) return
     this.slow = dt > 0.021 ? this.slow + 1 : Math.max(0, this.slow - 0.45)
     this.fast = dt < 0.018 ? this.fast + 1 : 0
-    if ((this.slow > 16 && this.dpr > 0.72) || (this.fast > 220 && this.dpr < this.cap - 0.05)) {
-      this.dpr = clamp(this.dpr + (this.slow > 16 ? -0.18 : 0.08), Math.min(0.72, this.cap), this.cap)
+    const low = Math.min(0.75, this.cap)
+    if ((this.slow > 18 && this.dpr > low) || (this.fast > 240 && this.dpr < this.cap - 0.05)) {
+      this.dpr = clamp(this.dpr + (this.slow > 18 ? -0.2 : 0.1), low, this.cap)
       this.renderer.setPixelRatio(this.dpr)
       this.renderer.setSize(this.w, this.h, false)
       this.slow = this.fast = 0
     }
   }
-  render(
-    drive: Drive,
-    mode: CameraMode,
-    dt: number,
-    braking: boolean,
-    touchWheel = true,
-    showroom = false,
-  ) {
-    const home = mode === "garage",
-      inside = mode === "cabin"
-    const d = home ? this.homeDrive : drive
-    const cam = this.camera,
-      narrow = clamp((1.2 - this.aspect) / 0.78)
+  // The mirror draws to a texture, which needs its own shader variants. Build them during the menu.
+  warm() {
+    this.renderer.setRenderTarget(this.glass)
+    this.renderer.compile(this.scene, this.rear)
+    this.renderer.setRenderTarget(null)
+  }
+  emote(text: string) {
+    this.bubble.say(text)
+  }
+  // Turn simulation events into sparks, debris and camera kicks.
+  react(d: Drive, events: readonly DriveEvent[]) {
+    this.place(d)
+    const p = this.point,
+      floor = roadY(d.s)
+    for (const e of events) {
+      if (e === "smash" || e === "impact") {
+        const hit = d.traffic.find((v) =>
+          e === "smash" ? v.hit && v.hit < 0.05 : v.touched && Math.abs(v.s - d.s) < 9,
+        )
+        const q = hit ? new T.Vector3(roadX(hit.s) + (hit.x + d.x) / 2, floor + 0.7, -(hit.s + d.s) / 2) : p
+        this.fx.crash(q, this.forward, Math.abs(d.speed), e === "smash" ? 1.15 : 0.55, floor)
+        this.kick = Math.max(this.kick, e === "smash" ? 0.16 : 0.12)
+      } else if (e === "scrape" || e === "fall") {
+        this.fx.sparks(
+          new T.Vector3(p.x + Math.sign(d.x) * d.config.car.width * 0.5, floor + 0.55, p.z),
+          this.forward,
+          Math.abs(d.speed),
+          24,
+          floor,
+        )
+        this.kick = Math.max(this.kick, 0.07)
+      } else if (e === "land") {
+        this.kick = Math.max(this.kick, 0.13)
+        this.drop = -0.32
+        for (let i = 0; i < 12; i++)
+          this.fx.puff(
+            p.x + (i % 2 ? 0.9 : -0.9),
+            floor + 0.1,
+            p.z + 1,
+            this.forward.x * 5,
+            this.forward.z * 5,
+            0.8,
+            floor,
+          )
+      } else if (e === "wreck") {
+        this.fx.crash(p, this.forward, Math.abs(d.speed), 2, floor)
+        this.kick = 0.25
+      }
+    }
+  }
+  private place(d: Drive) {
+    this.point.set(roadX(d.s) + d.x, roadY(d.s) + d.y + 0.4, -d.s)
+    const a = yaw(d.s) - d.theta
+    this.forward.set(-Math.sin(a), 0, -Math.cos(a))
+  }
+  private tyres(d: Drive) {
+    if (d.y > 0.2) return
+    const slide =
+      d.trick || (d.braking && d.speed > 13 && d.throttle < 0.5) || Math.abs(d.steer) * d.speed > 34
+    const spray = U.uWet.value > 0.35 && d.speed > 14
+    if (!(slide || spray) || this.frame % 2) return
+    this.place(d)
+    const f = this.forward,
+      back = d.config.car.length * 0.36,
+      side = d.config.car.width * 0.42,
+      floor = roadY(d.s)
+    for (const s of [-1, 1])
+      this.fx.puff(
+        this.point.x - f.x * back - f.z * side * s,
+        floor + 0.12,
+        this.point.z - f.z * back + f.x * side * s,
+        f.x * d.speed * 0.45,
+        f.z * d.speed * 0.45,
+        spray ? 0.42 : 0.9,
+        floor,
+      )
+  }
+  private runStage(dt: number) {
+    const d = this.stage
+    for (let t = Math.min(dt, 0.05); t > 0; t -= STEP) d.step(neutral(), STEP)
+    d.events.length = 0
+    d.damage = 0
+    d.result = null
+    for (const v of d.traffic) if (v.lane === 1 && Math.abs(v.s - d.s) < 30 && !v.blink) v.cruise = 21
+  }
+  render(drive: Drive, mode: CameraMode, dt: number, options: { wheel?: boolean; look?: string } = {}) {
+    const menu = mode === "home" || mode === "garage",
+      inside = mode === "cabin" && !drive.mission?.drone?.on
     this.clock += dt
-    if (drive.config.rain !== this.rain) this.setWeather(drive.config.rain)
-    this.road.update(d.s, !home && drive.config.mode === "cruise")
-    if (this.car.id !== drive.config.car.id) {
-      this.car.root.visible = this.car.shadow.visible = false
-      const id = drive.config.car.id
-      this.car = this.fleet.get(id) ?? new PlayerCar(this.scene, this.reflection, id)
-      this.fleet.set(id, this.car)
+    this.frame++
+    if (mode === "home") this.runStage(dt)
+    const d = mode === "home" ? this.stage : mode === "garage" ? this.quay : drive,
+      { car } = drive.config
+    const cam = this.camera,
+      narrow = clamp((1.25 - cam.aspect) / 0.8)
+    const plan: Plan = {
+      route: d.route,
+      exits: d.config.exits,
+      zone: d.mission?.zone,
+      toll: Number.isFinite(d.config.distance) && d.config.distance > 0 ? d.config.distance : undefined,
     }
-    this.car.paint(drive.config.car.color, this.rain)
-    this.car.update(d, dt, braking, home)
-    this.car.root.visible = this.car.shadow.visible = !inside
-    this.traffic.update(home ? [] : d.traffic, d.s, d.x, inside)
-    this.cabin.root.visible = inside
-    const ground = roadY(d.s),
-      heading = yaw(d.s),
-      x = roadX(d.s)
-    if (home) {
-      const a = -0.42 + Math.sin(this.clock * 0.16) * 0.08 + heading
-      const radius = 7.95 - narrow * 0.49 + (showroom ? 0.36 : 0)
+    this.road.setPlan(plan)
+    const jumped = this.before.mode !== mode || Math.abs(d.s - this.before.s) > 60
+    if (this.before.mode !== mode && d.trip < 1) this.turn = d.theta
+    const sky = menu ? { hour: mode === "garage" ? 8.6 : this.hour, wet: 0 } : skyAt(d.config, d.elapsed)
+    this.air.mood(sky.hour, sky.wet, d.route.biome(d.s).id, jumped ? 10 : dt)
+    this.glows.clear()
+    this.contacts.clear()
+    this.road.update(d.s, dt, cam, this.glows, d.facing < 0, jumped)
+    if (this.car.id !== car.id) {
+      this.car.show(false)
+      this.car = this.fetch(car.id)
+    }
+    this.car.paint(car.color)
+    this.car.haul(!menu && d.mission?.load !== undefined ? d.mission.load : -1)
+    this.car.show(!inside)
+    const pose =
+      mode === "garage"
+        ? { ...d, x: 0, theta: 0, speed: 0, steer: 0, y: 0, vy: 0, vx: 0, throttle: 0, braking: false }
+        : d
+    this.car.update(pose as Drive, dt, this.glows, this.contacts, mode === "garage")
+    this.peers?.(dt)
+    this.traffic.update(
+      mode === "garage" ? [] : d.traffic,
+      d.s,
+      dt,
+      this.glows,
+      this.contacts,
+      d.elapsed + this.clock * Number(menu),
+      (s) => d.route.biome(s).id === "twin",
+    )
+    this.props.update(menu ? undefined : d.mission, d.s, dt, this.glows, this.contacts, this.fx)
+    if (!menu) this.tyres(d)
+    this.fx.update(dt, this.glows)
+    this.bubble.update(this.car.root.position, inside ? 1.6 : car.kind === "truck" ? 3.8 : 1.6, dt)
+    this.headlights(d, menu)
+
+    // Camera
+    this.turn +=
+      Math.atan2(Math.sin(this.goal(d) - this.turn), Math.cos(this.goal(d) - this.turn)) *
+      (1 - Math.exp(-dt * 5.5))
+    this.kick = damp(this.kick, 0, 7, dt)
+    this.drop = damp(this.drop, 0, 6, dt)
+    const shake = Math.sin(this.clock * 78) * this.kick,
+      jolt = Math.cos(this.clock * 61) * this.kick * 0.7
+    if (cam.view?.enabled) cam.clearViewOffset()
+    if (mode === "home") this.homeView(d, car.length)
+    else if (mode === "garage") this.garageView(d, dt, car.length)
+    else if (d.mission?.drone?.on) this.droneView(d, dt, narrow, jumped)
+    else this.driveView(d, dt, narrow, inside, jumped, shake, jolt)
+    this.before.mode = mode
+    this.before.s = d.s
+    this.cabins.update(car.id, inside ? d : null, dt, car.color, options.wheel !== false)
+    this.shadows(d)
+    this.air.update(cam, dt, d.speed, this.h * this.dpr)
+    this.glows.commit()
+    this.contacts.commit()
+    if (!menu) this.adaptive(dt)
+    if (this.mirror && !menu && this.frame % 2 === 0) this.look(d, inside)
+    this.renderer.setRenderTarget(null)
+    this.renderer.clear()
+    this.renderer.render(this.scene, cam)
+    if (this.mirror && !menu) {
+      const m = this.mirror
+      this.renderer.setScissorTest(true)
+      this.renderer.setScissor(m.x, this.h - m.y - m.h, m.w, m.h)
+      this.renderer.setViewport(m.x, this.h - m.y - m.h, m.w, m.h)
+      this.renderer.clearDepth()
+      this.renderer.render(this.pane, this.flat)
+      this.renderer.setScissorTest(false)
+      this.renderer.setViewport(0, 0, this.w, this.h)
+    }
+  }
+  private goal(d: Drive) {
+    // Spins whirl around the driver, while U-turns swing the camera to the new direction.
+    if (d.trick?.kind === "spin") return d.facing > 0 ? 0 : Math.PI
+    if (d.trick) return d.theta
+    return d.facing > 0 ? d.theta * 0.25 : Math.PI + (d.theta - Math.PI) * 0.25
+  }
+  private headlights(d: Drive, menu: boolean) {
+    const on = U.uNight.value > 0.25 || U.uWet.value > 0.4
+    const flash = d.flash > 0 && d.flash % 0.3 > 0.13
+    const power = menu ? 0.5 * Number(on) : (on ? 1.5 : 0) + (d.beam ? 1.1 : 0) + (flash ? 1.6 : 0)
+    const a = yaw(d.s) - d.theta,
+      f = this.forward.set(-Math.sin(a), 0, -Math.cos(a))
+    const reach = d.config.car.length / 2
+    U.uHead.value.set(
+      roadX(d.s) + d.x + f.x * reach,
+      roadY(d.s) + d.y + (d.config.car.kind === "truck" ? 1.1 : 0.85),
+      -d.s + f.z * reach,
+      power,
+    )
+    U.uHeadDir.value
+      .set(f.x, Math.sin(grade(d.s)) * Math.cos(d.theta) - (d.beam || flash ? 0.035 : 0.085), f.z)
+      .normalize()
+    // A soft source behind the lens keeps the beam visible from the driver's seat.
+    if (d.beam && !menu)
+      this.glows.add(
+        U.uHead.value.x + f.x * 9,
+        U.uHead.value.y - 0.5,
+        U.uHead.value.z + f.z * 9,
+        3.2,
+        lampWhite,
+        0.07 * U.uNight.value,
+        0.35,
+      )
+  }
+  // Centre a parked car in the free area and stand back far enough for all of it to fit.
+  private portrait(length: number, height: number, fov: number) {
+    const f = this.free,
+      half = Math.tan((fov * Math.PI) / 360)
+    this.camera.fov = fov
+    this.camera.setViewOffset(
+      this.w,
+      this.h,
+      this.w * (0.5 - f.x - f.w / 2),
+      this.h * (0.5 - f.y - f.h / 2),
+      this.w,
+      this.h,
+    )
+    return (
+      Math.max(length / (2 * half * this.camera.aspect * f.w * 0.8), height / (2 * half * f.h * 0.72)) +
+      length * 0.24
+    )
+  }
+  private homeView(d: Drive, length: number) {
+    const big = Math.max(0, length - 5)
+    const r = this.portrait(length * 0.93, 1.75 + big * 0.42, 38)
+    // Stay above the asphalt however far back the lens has to stand.
+    const a = yaw(d.s) + Math.min(0.62 + Math.sin(this.clock * 0.11) * 0.2, Math.asin(Math.min(1, 6.3 / r)))
+    const x = roadX(d.s) + d.x,
+      y = roadY(d.s)
+    this.camera.position.set(
+      x + Math.sin(a) * r,
+      y + 1.05 + r * 0.1 + Math.sin(this.clock * 0.17) * 0.2,
+      -d.s + Math.cos(a) * r,
+    )
+    this.aim.set(x, y + 0.72 + big * 0.2, -d.s)
+    this.camera.lookAt(this.aim)
+  }
+  private garageView(d: Drive, dt: number, length: number) {
+    this.orbitNow = damp(this.orbitNow, this.orbit, 9, dt)
+    const big = Math.max(0, length - 5),
+      r = this.portrait(length * 0.97, 1.8 + big * 0.42, 38)
+    const a = yaw(d.s) + Math.PI + this.orbitNow
+    const x = roadX(d.s),
+      y = roadY(d.s)
+    this.camera.position.set(x + Math.sin(a) * r, y + 0.95 + r * 0.11, -d.s + Math.cos(a) * r)
+    this.aim.set(x, y + 0.66 + big * 0.2, -d.s)
+    this.camera.lookAt(this.aim)
+  }
+  private droneView(d: Drive, dt: number, narrow: number, jumped: boolean) {
+    const p = d.mission!.drone!,
+      s = d.s + p.ahead,
+      cam = this.camera
+    this.eyeX = jumped ? p.x : damp(this.eyeX, p.x, 5, dt)
+    this.reach = damp(this.reach, p.h, 5, dt)
+    const back = s - 7.2 - narrow * 2
+    cam.position.set(roadX(back) + this.eyeX * 0.86, roadY(back) + this.reach + 1.7, -back)
+    const ahead = s + 22
+    this.aim.set(roadX(ahead) + this.eyeX * 0.7, roadY(ahead) + this.reach * 0.85, -ahead)
+    cam.fov = mix(60, 82, narrow)
+    cam.lookAt(this.aim)
+    cam.rotateZ(-p.tilt * 0.05)
+  }
+  private driveView(
+    d: Drive,
+    dt: number,
+    narrow: number,
+    inside: boolean,
+    jumped: boolean,
+    shake: number,
+    jolt: number,
+  ) {
+    const cam = this.camera,
+      { car } = d.config
+    const speed = clamp(Math.abs(d.speed) / 62)
+    this.eyeX = jumped ? d.x : damp(this.eyeX, d.x, inside ? 60 : 8.5, dt)
+    const psi = yaw(d.s) - (inside ? d.theta : this.turn),
+      fx = -Math.sin(psi),
+      fz = -Math.cos(psi)
+    const x = roadX(d.s),
+      y = roadY(d.s)
+    if (inside) {
+      const [ex, ey, ez] = this.car.eye,
+        bob = Math.sin(d.s * 1.7) * 0.004 * speed
       cam.position.set(
-        x + Math.sin(a) * radius,
-        ground + 1.65 + 0.08 * Math.cos(this.clock * 0.4),
-        -d.s + Math.cos(a) * radius,
+        x + d.x - fz * ex - fx * ez,
+        y + d.y + ey + bob + shake * 0.35 + this.drop * 0.3,
+        -d.s + fx * ex - fz * ez,
       )
-      const fovX = (2 * Math.atan((showroom ? 3.64 : 3.1) / radius) * 180) / Math.PI
-      cam.fov = Math.max(
-        35,
-        (2 * Math.atan(Math.tan((fovX * Math.PI) / 360) / this.aspect) * 180) / Math.PI,
-      )
+      const tilt = grade(d.s) * Math.cos(d.theta)
       this.aim.set(
-        x - (showroom ? 0 : 0.36) * (1 - narrow),
-        ground + (showroom ? 0.69 : 0.51) - narrow * 0.28,
-        -d.s - 0.05,
+        cam.position.x + fx * 20,
+        cam.position.y +
+          Math.sin(tilt) * 20 -
+          0.55 -
+          (car.kind === "truck" ? 1.4 : 0) +
+          d.pitch * 3 +
+          clamp(d.vy * 0.22, -2, 3) * Number(d.y > 0.15),
+        cam.position.z + fz * 20,
       )
+      // Look a little into the bend, the way a driver does.
+      const bend = clamp(
+        (roadX(d.s + 30 * d.facing) - roadX(d.s) - (roadX(d.s + 8 * d.facing) - roadX(d.s)) * 3.75) * 0.1,
+        -2.4,
+        2.4,
+      )
+      this.aim.x += bend + d.steer * 0.7
     } else {
-      if (this.lastMode !== mode) this.eyeX = d.x
-      this.eyeX = damp(this.eyeX, d.x, inside ? 30 : 9, dt)
-      this.kick = damp(this.kick, 0, 8, dt)
-      const shake = Math.sin(this.clock * 82) * this.kick
-      const reach = inside ? 0.0 : 7.66 + narrow * 1.16
-      const target = inside ? 24 : 13.4
-      const speed = clamp(d.speed / 60)
-      const lift = (inside ? 1.28 : 2.65 + narrow * 0.63) + (this.car.id === "haul" ? 0.32 : 0)
-      const bob = inside ? 0.007 * Math.sin(d.s * 1.7) * speed : 0.018 * Math.sin(d.s * 0.42) * speed
+      const big = Math.max(0, car.length - 4.6),
+        goal = 6.9 + big * 0.95 + narrow * 0.9 + clamp(d.y / 6) * 2.2 + d.throttle * 0.35 * speed
+      this.reach = jumped ? goal : damp(this.reach, goal, 4, dt)
+      const r = this.reach
       cam.position.set(
-        x + this.eyeX + Math.sin(heading) * reach + shake,
-        ground + lift + d.y * (inside ? 1 : 0.72) + bob + shake - reach * grade(d.s),
-        -d.s + Math.cos(heading) * reach,
+        x + this.eyeX - fx * r + shake,
+        y +
+          2.55 +
+          big * 0.42 +
+          narrow * 0.7 +
+          d.y * 0.82 -
+          r * Math.sin(grade(d.s)) * Math.cos(this.turn) +
+          jolt +
+          this.drop,
+        -d.s - fz * r,
       )
-      const focusS = d.s + target
+      const reach = 13,
+        ts = d.s + Math.cos(this.turn) * reach
       this.aim.set(
-        roadX(focusS) + d.x * (inside ? 0.84 : 0.68) + d.steer * 0.4,
-        roadY(focusS) + (inside ? 0.55 : -1.47) + d.y * 0.56,
-        -focusS,
+        roadX(ts) + mix(d.x, this.eyeX, 0.5) * 0.8 + Math.sin(this.turn) * reach,
+        roadY(ts) + 0.35 + big * 0.16 - narrow * 0.9 + d.y * 0.62,
+        -ts,
       )
-      const goal = (inside ? 68 : 55) + narrow * (inside ? 19 : 26) + speed * 3 + (d.boosting ? 5 : 0)
-      cam.fov = this.lastMode === mode ? damp(cam.fov, goal, 7, dt) : goal
     }
-    this.lastMode = mode
-    if (showroom)
-      cam.setViewOffset(
-        this.w,
-        this.h,
-        this.w * (0.03 + narrow * 0.02),
-        this.h * (this.h <= 510 ? 0.128 : 0.105),
-        this.w,
-        this.h,
-      )
-    else if (cam.view?.enabled) cam.clearViewOffset()
+    const goal = (inside ? 64 + narrow * 20 : 52 + narrow * 25) + speed * 9 + (d.flying ? 4 : 0)
+    cam.fov = jumped ? goal : damp(cam.fov, goal, 5, dt)
     cam.updateProjectionMatrix()
     cam.lookAt(this.aim)
-    if (!home) cam.rotateZ(-d.steer * 0.012 * clamp(d.speed / 30))
-    if (inside) this.cabin.update(d, cam, !touchWheel)
-    this.sun.target.position.copy(this.car.root.position)
-    this.sun.position.copy(this.sun.target.position).add(this.sunlight)
-    this.harbor.update(d.s, dt)
-    this.tireFx.update(d, dt, home)
-    this.air.update(cam, dt)
-    if (!home) this.adaptive(dt)
-    this.renderer.render(this.scene, cam)
+    const lean = car.kind === "moto" ? 0.22 : 0.02
+    cam.rotateZ(-d.steer * clamp(Math.abs(d.speed) / 26) * (inside ? lean : lean * 0.4) + shake * 0.12)
+  }
+  private shadows(d: Drive) {
+    const { sun } = this.air,
+      light = this.air.light
+    // Snap the shadow camera to its own texels, otherwise edges crawl as the car moves.
+    const f = d.facing > 0 ? 1 : -1,
+      s = d.s + 26 * f,
+      step = 92 / 2048
+    const right = this.point.set(light.z, 0, -light.x).normalize()
+    const up = this.forward.crossVectors(light, right)
+    this.aim.set(roadX(s), roadY(s), -s)
+    const a = this.aim.dot(right),
+      b = this.aim.dot(up)
+    this.aim
+      .addScaledVector(right, Math.round(a / step) * step - a)
+      .addScaledVector(up, Math.round(b / step) * step - b)
+    sun.target.position.copy(this.aim)
+    sun.position.copy(this.aim).addScaledVector(light, 95)
+  }
+  private look(d: Drive, inside: boolean) {
+    const psi = yaw(d.s) - (d.facing > 0 ? 0 : Math.PI) + Math.PI,
+      r = this.rear
+    const h = d.config.car.kind === "truck" ? 2.9 : 1.45
+    r.position.set(roadX(d.s) + d.x, roadY(d.s) + d.y + h, -d.s)
+    const back = d.s - 24 * d.facing
+    this.point.set(roadX(back) + d.x * 0.8, roadY(back) + 1.1, -back)
+    r.aspect = this.mirror!.w / this.mirror!.h
+    r.updateProjectionMatrix()
+    r.lookAt(this.point)
+    void psi
+    this.cabins.hide(true)
+    this.car.show(false)
+    const auto = this.renderer.shadowMap.autoUpdate
+    this.renderer.shadowMap.autoUpdate = false
+    this.renderer.setRenderTarget(this.glass)
+    this.renderer.clear()
+    this.renderer.render(this.scene, r)
+    this.renderer.shadowMap.autoUpdate = auto
+    this.car.show(!inside)
+    if (inside) this.cabins.update(d.config.car.id, d, 0, d.config.car.color, this.wheelShown)
+  }
+  private wheelShown = true
+  showWheel(on: boolean) {
+    this.wheelShown = on
   }
 }

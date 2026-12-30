@@ -1,4 +1,5 @@
-import { cars, finishes, achieved, eventFor, dayKey } from "./events"
+import { cars, finishes } from "./cars"
+import { achieved, dayKey, modeOf, tally } from "./modes"
 import type { Drive } from "./drive"
 import { clamp } from "./road"
 
@@ -6,13 +7,18 @@ export type Prefs = {
   wheel: boolean
   cabin: boolean
   audio: boolean
-  auto: boolean
-  rain: boolean
-  music: boolean
+  light: boolean // shadows and the full light rig
   lefty: boolean
   fps: boolean
   latch: boolean
+  tips: boolean
+  music: number
+  weather: number
+  clock: number
+  turn: number // 0 follows the screen, 1 forces a landscape picture
 }
+export const weathers = ["auto", "clear", "rain"] as const
+export const clocks = ["auto", "day", "dusk", "night"] as const
 export type Progress = {
   v: 1
   metres: number
@@ -25,7 +31,7 @@ export type Progress = {
   prefs: Prefs
   changed: number
 }
-export const storageKey = "tidal_highway_v1"
+export const storageKey = "new_king_v1"
 export const initial = (): Progress => ({
   v: 1,
   metres: 0,
@@ -37,14 +43,17 @@ export const initial = (): Progress => ({
   paint: 0,
   prefs: {
     wheel: true,
-    cabin: false,
+    cabin: true,
     audio: true,
-    auto: true,
-    rain: false,
-    music: true,
+    light: true,
     lefty: false,
     fps: false,
     latch: false,
+    tips: true,
+    music: 50,
+    weather: 0,
+    clock: 0,
+    turn: 0,
   },
   changed: 0,
 })
@@ -67,8 +76,12 @@ export function parseProgress(value: string | undefined) {
     state.paint = int(raw.paint, finishes.length - 1)
     if (cars[state.car].requirement > state.metres) state.car = 0
     if (finishes[state.paint].requirement > state.metres) state.paint = 0
-    for (const k of Object.keys(state.prefs) as (keyof Prefs)[]) {
-      if (typeof raw.prefs?.[k] === "boolean") state.prefs[k] = raw.prefs[k]
+    const prefs = state.prefs as Record<string, boolean | number>
+    for (const k of Object.keys(prefs)) {
+      const value = raw.prefs?.[k]
+      if (typeof value !== typeof prefs[k]) continue
+      if (typeof value === "boolean") prefs[k] = value
+      else prefs[k] = int(value, k === "music" ? 100 : k === "weather" ? 2 : k === "turn" ? 1 : 3)
     }
     return state
   } catch {
@@ -134,11 +147,11 @@ export class Profile {
     this.settled.add(d)
     const p = this.data,
       previous = p.metres,
-      board = eventFor(d).board,
+      board = modeOf(d).board,
       ok = achieved(d)
-    const mileage = Math.floor(d.s)
+    const mileage = Math.floor(d.trip)
     p.metres = Math.min(1e10, p.metres + mileage)
-    const score = Math.min(scoreCap, d.score)
+    const score = Math.min(scoreCap, tally(d))
     const best = ok && score > p.best[board - 1]
     if (best) p.best[board - 1] = score
     if (ok && d.config.mode === "story") p.story |= 1 << d.config.chapter
@@ -157,6 +170,7 @@ export class Profile {
     }
   }
   bestFor(board: number) {
+    if (board === 5) return Math.min(scoreCap, this.data.metres)
     return board === 4
       ? this.data.day === dayKey()
         ? this.data.daily
