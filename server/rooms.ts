@@ -1,12 +1,17 @@
 import { randomBytes, randomInt } from "node:crypto"
-import { neutral, STEP, type Controls, type Drive } from "../src/game/drive"
-import { cars, finishes } from "../src/game/events"
+import { cars, finishes } from "../src/game/cars"
+import { commands, neutral, STEP, type Controls, type Drive, type Knock } from "../src/game/drive"
 import {
   COUNTDOWN,
+  CRUISE_MS,
   MAX_DRIVERS,
   RACE_MS,
   REJOIN_MS,
+  copyControls,
   defaults,
+  emotes,
+  legalControls,
+  legalRules,
   onlineDrive,
   type Member,
   type Outfit,
@@ -15,6 +20,7 @@ import {
   type Rules,
   type Snapshot,
 } from "../src/online/protocol"
+import { LANES } from "../src/game/road"
 
 export type Peer = { send: (data: Response) => void; close: () => void }
 type Pilot = Outfit & {
@@ -28,6 +34,7 @@ type Pilot = Outfit & {
   seq: number
   inputAt: number
   drive: Drive
+  emote: [number, number]
 }
 type Room = {
   code: string
@@ -42,6 +49,7 @@ type Room = {
   deadline: number
   ticks: number
   sent: number
+  knocks: Map<string, Knock>
 }
 type Binding = { room: Room; pilot: Pilot }
 const inputTTL = 650
@@ -49,6 +57,10 @@ const lobbyTTL = 5 * 60_000
 const resultsTTL = 60_000
 const round = (x: number) => Math.round(x * 1000) / 1000
 const validIndex = (n: number, length: number) => Number.isInteger(n) && n >= 0 && n < length
+const recent = (r: Room, seconds: number) => {
+  const t = r.ticks * STEP
+  return [...r.knocks].filter(([, k]) => k.t > t - seconds).slice(-60)
+}
 const legalOutfit = (m: Outfit) => validIndex(m.car, cars.length) && validIndex(m.paint, finishes.length)
 const connected = (p: Pilot) => !!p.link && !p.left
 const done = (p: Pilot) => p.left || !!p.drive.result
@@ -69,7 +81,7 @@ export class RaceHub {
   private fail(peer: Peer, message: string, fatal = false) {
     peer.send({ t: "error", message, fatal })
   }
-  private snapshot(r: Room, now = this.now()): Snapshot {
+  private snapshot(r: Room, now = this.now(), history = 1): Snapshot {
     const left =
       r.stage === "countdown"
         ? Math.max(0, r.startAt - now)
@@ -84,6 +96,7 @@ export class RaceHub {
       stage: r.stage,
       quick: r.quick,
       left,
+      knocks: recent(r, history),
       players: r.drivers.map((p): Member => {
         const d = p.drive
         return {
@@ -96,19 +109,34 @@ export class RaceHub {
           s: round(d.s),
           x: round(d.x),
           y: round(d.y),
+          theta: round(d.theta),
           speed: round(d.speed),
           vx: round(d.vx),
           vy: round(d.vy),
           steer: round(d.steer),
-          boost: round(d.boost),
-          boosting: d.boosting,
-          brake: p.controls.brake,
+          pitch: round(d.pitch),
           throttle: round(d.throttle),
+          brake: p.controls.brake,
+          gear: d.gear,
+          facing: d.facing,
+          flying: d.flying,
+          beam: d.beam,
+          hazard: d.hazard,
+          blink: d.blink,
+          flash: round(d.flash),
+          kick: round(d.kicking * d.kickSide),
+          energy: round(d.energy),
           damage: d.damage,
           time: round(d.elapsed),
+          trip: round(d.trip),
+          score: d.score,
           hits: d.impacts,
           jumps: d.jumps,
+          smashes: d.smashes,
+          combo: d.combo,
           passes: d.passes,
+          close: d.closeCalls,
+          emote: p.emote,
         }
       }),
     }
@@ -137,6 +165,7 @@ export class RaceHub {
       deadline: 0,
       ticks: 0,
       sent: 0,
+      knocks: new Map(),
     }
     this.rooms.set(code, room)
     return room
@@ -157,13 +186,13 @@ export class RaceHub {
       t: "welcome",
       slot: p.slot,
       ticket: { code: r.code, token: p.token },
-      state: this.snapshot(r),
+      state: this.snapshot(r, this.now(), 90),
     })
     this.broadcast(r)
   }
   private grid(r: Room) {
     r.drivers.forEach((p, i) => {
-      p.drive.x = r.drivers.length === 2 ? (i ? 1.33 : -1.33) : (i - 1) * 3.38
+      p.drive.x = LANES[r.drivers.length === 2 ? i * 2 : i]
       p.controls = neutral()
     })
   }
@@ -184,29 +213,35 @@ export class RaceHub {
           item.drivers.length === 1 &&
           item.drivers.every(connected),
       )
+      r ??= [...this.rooms.values()].find(
+        (item) => item.rules.open && item.stage === "lobby" && item.drivers.length < MAX_DRIVERS && item.drivers.some(connected),
+      )
       r ??= this.room(true, defaults())
     } else {
-      if (!validIndex(m.flow, 3) || typeof m.rain !== "boolean")
-        return this.fail(peer, "错误的房间规则", true)
-      r = this.room(false, { rain: m.rain, flow: m.flow })
+      if (!legalRules(m.rules)) return this.fail(peer, "错误的房间规则", true)
+      const { smash, race, car, flow, cap, ramps, weather, clock, open } = m.rules
+      r = this.room(false, { smash, race, car, flow, cap, ramps, weather, clock, open })
     }
     if (!r) return this.fail(peer, "房间已满，请稍后再试", true)
     if (r.drivers.length >= MAX_DRIVERS) return this.fail(peer, "这间房已满", true)
     const slot = [1, 2, 3].find((n) => !r!.drivers.some((p) => p.slot === n))!
+    const outfit = { car: r.rules.car < 0 ? m.car : r.rules.car, paint: m.paint }
     const p: Pilot = {
       slot,
       link: peer,
       token: randomBytes(24).toString("base64url"),
       ready: r.quick || slot === r.host,
-      car: m.car,
-      paint: m.paint,
+      ...outfit,
       left: false,
       offlineAt: 0,
       inputAt: 0,
       seq: -1,
       controls: neutral(),
-      drive: onlineDrive(r.seed, r.rules, m, slot),
+      drive: onlineDrive(r.seed, r.rules, outfit, slot),
+      emote: [0, 0],
     }
+    // One driver's wreckage is everyone's wreckage.
+    p.drive.knocks = r.knocks
     r.drivers.push(p)
     this.enter(peer, r, p)
   }
@@ -253,19 +288,17 @@ export class RaceHub {
         return
       case "input":
         if ((r.stage !== "racing" && r.stage !== "countdown") || done(p)) return
-        if (
-          !Number.isSafeInteger(m.seq) ||
-          m.seq <= p.seq ||
-          !Number.isFinite(m.turn) ||
-          Math.abs(m.turn) > 1 ||
-          typeof m.gas !== "boolean" ||
-          typeof m.brake !== "boolean" ||
-          typeof m.boost !== "boolean"
-        )
-          return
+        if (!Number.isSafeInteger(m.seq) || m.seq <= p.seq || !legalControls(m)) return
         p.seq = m.seq
         p.inputAt = this.now()
-        p.controls = { gas: m.gas, brake: m.brake, turn: m.turn, boost: m.boost }
+        p.controls = copyControls(m)
+        return
+      case "cmd":
+        if (r.stage === "racing" && !done(p) && commands.includes(m.c)) p.drive.command(m.c)
+        return
+      case "emote":
+        if (validIndex(m.e, emotes.length)) p.emote = [p.emote[0] + 1, m.e]
+        if (r.stage === "lobby") this.broadcast(r)
         return
       default:
         return this.fail(peer, "已在比赛房间中")
@@ -340,7 +373,7 @@ export class RaceHub {
       }
       if (r.stage === "countdown" && now >= r.startAt) {
         r.stage = "racing"
-        r.deadline = r.startAt + RACE_MS
+        r.deadline = r.startAt + (r.rules.race ? RACE_MS : CRUISE_MS)
       }
       if (r.stage === "racing") {
         const endTick = Math.floor(Math.min(now - r.startAt, r.deadline - r.startAt) / (STEP * 1000))

@@ -1,622 +1,785 @@
 import "./ui/style.css"
-import "./ui/events.css"
-import "./online/room.css"
+import { Motor } from "./game/audio"
+import { cars, finishes } from "./game/cars"
+import { commands, STEP, type Command, type Drive, type DriveEvent } from "./game/drive"
+import { begin, dayKey, entry, modes, type Mode } from "./game/modes"
+import { clocks, picked, Profile, scoreCap, weathers, type Award } from "./game/profile"
+import { clamp, smooth } from "./game/road"
+import { chapters } from "./game/story"
 import { RaceLink, roomEndpoint } from "./online/client"
 import { RaceMotion } from "./online/motion"
-import { onlinePanel, onlinePause, type Pane } from "./online/panel"
-import { defaults } from "./online/protocol"
-import { Motor } from "./game/audio"
-import { Drive, STEP, type DriveEvent } from "./game/drive"
-import { district, DISTANCE } from "./game/road"
-import { cars, chapters, counter, dayKey, entry, eventFor, finishes, modes, type Mode } from "./game/events"
-import { Profile, picked, type Award } from "./game/profile"
-import { ToyBridge, connect } from "./platform/toy"
-import { World } from "./view/scene"
-import { Controller } from "./ui/input"
-import { hud, meter, pause, settings, timeLabel } from "./ui/screens"
-import { lobby, choices, storyList, brief, garage, platformOptions, ranking, result } from "./ui/events"
+import { onlinePanel, type Pane } from "./online/panel"
+import { defaults, emotes, RACE } from "./online/protocol"
+import { connect, ToyBridge } from "./platform/toy"
+import { clockText, hud, km, whole } from "./ui/hud"
+import { Controller, GEARS } from "./ui/input"
+import { applyLayout, LayoutEditor } from "./ui/layout"
+import { garage, home, pause, platformNote, ranking, rankValue, ready, result, settings, story } from "./ui/menus"
+import { World, type CameraMode } from "./view/scene"
+import { blinkOn } from "./view/vehicle"
 
-const root = document.querySelector<HTMLElement>("#app")!
-const canvas = document.querySelector<HTMLCanvasElement>("#world")!
-const fx = document.querySelector<HTMLElement>("#fx")!
-const toast = document.createElement("output")
-toast.className = "toast"
-toast.hidden = true
-document.body.append(toast)
-const motor = new Motor()
+const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+const stage = find("stage"),
+  root = find("app"),
+  canvas = find<HTMLCanvasElement>("world"),
+  fx = find("fx"),
+  toast = find("toast")
+const [hurt, lidUp, lidDown, fade] = [...fx.children] as HTMLElement[]
 const profile = new Profile()
 const prefs = () => profile.data.prefs
-type Screen =
-  | "home"
-  | "drive"
-  | "pause"
-  | "settings"
-  | "finish"
-  | "events"
-  | "chapters"
-  | "brief"
-  | "garage"
-  | "rank"
-  | "network"
+const motor = new Motor()
+const touch = matchMedia("(pointer: coarse)").matches
+
+type Screen = "home" | "garage" | "settings" | "story" | "ready" | "drive" | "pause" | "result" | "rank" | "online"
 let screen: Screen = "home",
-  last: Screen = "home",
-  mode: Mode = "sprint"
-let chapter = 0,
+  last: Screen = "home"
+let mode: Mode = "normal",
+  chapter = 0,
   car = 0,
   paint = 0,
   board = 1
+let seed = Math.floor(Math.random() * 1e9)
+const setup = () => begin(entry(mode, chapter, picked(profile.data), { weather: weathers[prefs().weather], clock: clocks[prefs().clock] }, seed))
+let d: Drive = setup()
 let award: Award | undefined
-const setup = () => new Drive(entry(mode, chapter, picked(profile.data), prefs().rain))
-let d = setup(),
-  preview = d
-performance.mark("tidal-init")
-const world = new World(canvas, d)
-performance.mark("tidal-world")
-const controls = new Controller(
-  root,
-  () => screen === "drive",
-  action,
-  () => prefs().latch,
-)
-let clock = performance.now(),
-  debt = 0,
-  messageTime = 0,
-  message = "",
-  toastTimer = 0,
-  radioUntil = 0,
-  radioPlayed = false
-let labels: Record<string, HTMLElement> = {}
-let submitBusy = false
+let editor: LayoutEditor | undefined
+let turned = false
+
+performance.mark("king-init")
+const world = new World(canvas)
+performance.mark("king-world")
+const controls = new Controller(root, () => screen === "drive" && !editor, action, { latch: () => prefs().latch, turned: () => turned })
+
+// ---- Platform ------------------------------------------------------------
+let safe = { top: 0, right: 0, bottom: 0, left: 0 }
 const bridge = new ToyBridge(profile, {
   save: (status) => {
-    controls.reconcile()
     if (status !== "syncing") {
-      motor.music = prefs().music
-      motor.enabled = prefs().audio
-      world.quality(prefs().auto)
-      if (screen === "home") show("home")
-      if (
-        screen === "finish" &&
-        award &&
-        bridge.canSubmit &&
-        !document.getElementById("upload") &&
-        !submitBusy
-      )
-        show("finish")
+      applyPrefs()
+      if (screen === "home" || (screen === "result" && !submitting)) redraw()
     }
-    renderPlatform()
+    const note = document.getElementById("platform")
+    if (note) note.outerHTML = platformNote(profile, bridge)
   },
   state: (value) => {
-    const style = document.documentElement.style
-    for (const name of ["top", "right", "bottom", "left"] as const) {
-      const inset = Number(value.safeArea[name])
-      if (Number.isFinite(inset)) style.setProperty("--" + name, Math.max(0, inset) + "px")
+    for (const side of ["top", "right", "bottom", "left"] as const) {
+      const inset = Number(value.safeArea[side])
+      safe[side] = Number.isFinite(inset) ? clamp(inset, 0, 160) : 0
     }
-    controls.clear()
-    world.resize()
-    renderPlatform()
+    fit()
   },
   notify,
 })
+let toastTimer = 0
+function notify(text: string) {
+  clearTimeout(toastTimer)
+  toast.textContent = text
+  toast.hidden = false
+  toastTimer = window.setTimeout(() => (toast.hidden = true), 2400)
+}
+function applyPrefs() {
+  motor.enabled = prefs().audio
+  motor.volume = prefs().music / 100
+  world.quality(prefs().light)
+}
+// Lay the stage out for the window, turning it a quarter when a landscape picture is forced.
+function fit() {
+  controls.clear()
+  turned = prefs().turn === 1 && innerHeight > innerWidth
+  stage.classList.toggle("turned", turned)
+  const s = turned ? { top: safe.right, right: safe.bottom, bottom: safe.left, left: safe.top } : safe
+  for (const side of ["top", "right", "bottom", "left"] as const) stage.style.setProperty("--sdk-" + side, s[side] + "px")
+  world.resize()
+  applyLayout(stage)
+  aimMirror()
+  // The home summary names the current orientation.
+  if (screen === "home") redraw()
+  else frameCar()
+}
+function aimMirror() {
+  const el = document.getElementById("mirror")
+  if (!el || screen !== "drive" || !el.offsetWidth) {
+    world.mirror = null
+    return
+  }
+  let x = el.clientLeft,
+    y = el.clientTop
+  for (let e: HTMLElement | null = el; e && e !== stage; e = e.offsetParent as HTMLElement | null) {
+    x += e.offsetLeft
+    y += e.offsetTop
+  }
+  world.mirror = { x, y, w: el.clientWidth, h: el.clientHeight }
+}
+
+// Tell the camera which part of the screen the menu leaves for the car.
+function frameCar() {
+  const panel = root.querySelector<HTMLElement>(screen === "home" ? ".menu" : ".sheet")
+  if (!panel || (screen !== "home" && screen !== "garage")) return
+  const w = stage.clientWidth,
+    h = stage.clientHeight
+  const brand = root.querySelector<HTMLElement>(".brand")
+  const top = brand ? brand.offsetTop + brand.offsetHeight : 0
+  const up = panel.offsetTop - (screen === "garage" && getComputedStyle(panel).transform !== "none" && w > h ? panel.offsetHeight / 2 : 0)
+  if (w > h && w > 480) world.free = { x: 0.02, y: brand ? 0.24 : 0.04, w: Math.max(0.3, panel.offsetLeft / w - 0.04), h: brand ? 0.7 : 0.92 }
+  else world.free = { x: 0, y: top / h, w: 1, h: Math.max(0.16, (up - top) / h) }
+}
+
+// ---- Screens -------------------------------------------------------------
+let ui: Record<string, HTMLElement> = {}
+function markup(): string {
+  const wide = stage.clientWidth > stage.clientHeight
+  switch (screen) {
+    case "home":
+      return home(profile.data, wide)
+    case "garage":
+      return garage(profile.data, car, paint)
+    case "settings":
+      return settings(prefs(), platformNote(profile, bridge))
+    case "story":
+      return story(profile.data)
+    case "ready":
+      return ready(d, prefs(), touch)
+    case "pause":
+      return pause(d, !!motion)
+    case "result":
+      return result(d, award!, bridge.canSubmit)
+    case "rank":
+      return ranking(profile, board)
+    case "online":
+      return onlinePanel(net, pane, rules)
+    case "drive":
+      return hud(prefs(), d, !!motion)
+  }
+}
+// Redraw the open screen without losing the scroll position or the focused control.
+function redraw() {
+  const body = root.querySelector(".body"),
+    top = body?.scrollTop ?? 0
+  const focus = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.action : undefined
+  const code = document.getElementById("code") as HTMLInputElement | null
+  const typed = code?.value
+  root.innerHTML = markup()
+  const next = root.querySelector(".body")
+  if (next) next.scrollTop = top
+  if (focus) root.querySelector<HTMLElement>(`[data-action="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true })
+  if (typed) {
+    const input = document.getElementById("code") as HTMLInputElement | null
+    if (input) input.value = typed
+  }
+  if (screen === "drive") bindHud()
+  root.classList.add("still")
+  frameCar()
+}
+function show(next: Screen) {
+  controls.clear()
+  if (next !== "drive") motor.stop()
+  fpsFrames = fpsTime = debt = 0
+  screen = next
+  stage.dataset.screen = next
+  clock = performance.now()
+  root.classList.remove("still")
+  root.innerHTML = markup()
+  if (next === "drive") bindHud()
+  else {
+    world.mirror = null
+    for (const el of [hurt, lidUp, lidDown, fade]) el.style.cssText = ""
+  }
+  frameCar()
+  if (next === "rank") void loadRanks(false)
+}
+function bindHud() {
+  ui = {}
+  for (const el of root.querySelectorAll<HTMLElement>("[id]")) ui[el.id] = el
+  ui.rim = root.querySelector<HTMLElement>(".wheel i")!
+  ui.wheel = root.querySelector<HTMLElement>(".wheel")!
+  for (const name of ["beam", "hazard", "flash", "signal-left", "signal-right"]) ui[name] = root.querySelector<HTMLElement>(`[data-action="${name}"]`)!
+  applyLayout(stage)
+  aimMirror()
+  shown.clear()
+  updateHud()
+}
+const shown = new Map<string, string>()
+// Touch the document only when a value changed.
+function put(id: string, value: string) {
+  if (shown.get(id) === value || !ui[id]) return
+  shown.set(id, value)
+  ui[id].textContent = value
+}
+function flag(id: string, name: string, on: boolean) {
+  const key = id + "." + name,
+    value = String(on)
+  if (shown.get(key) === value || !ui[id]) return
+  shown.set(key, value)
+  ui[id].classList.toggle(name, on)
+}
+function css(id: string, property: string, value: string) {
+  const key = id + "~" + property
+  if (shown.get(key) === value || !ui[id]) return
+  shown.set(key, value)
+  ui[id].style.setProperty(property, value)
+}
+
+let message = "",
+  messageUntil = 0,
+  messageTone = ""
+const say = (text: string, tone = "", time = 1.3) => {
+  message = text
+  messageTone = tone
+  messageUntil = performance.now() + time * 1000
+}
+function updateHud() {
+  const { mode: kind, distance, car: vehicle } = d.config
+  const mission = d.mission?.hud()
+  put("place", kind === "story" ? chapters[d.config.chapter].title : d.route.biome(d.s).name)
+  put("far", km(d.trip))
+  put("unit", Number.isFinite(distance) ? "/ " + km(distance) + " km" : "km")
+  let label = "车辆完好度",
+    value = 100 - d.damage + "%",
+    ratio = 1 - d.damage / 100,
+    warn = d.damage >= 60
+  if (mission) ({ label, value, ratio } = mission), (warn = !!mission.warn)
+  else if (motion && net.state) {
+    const { rules: r, players } = net.state
+    label = r.race ? `第 ${place} / ${players.length} · ${clockText(d.elapsed)}` : `第 ${place} / ${players.length} · 剩 ${clockText(net.state.left / 1000)}`
+    value = r.smash ? whole(motion.score) + " 分" : 100 - d.damage + "%"
+    if (r.smash) ratio = clamp(d.trip / RACE)
+  } else if (kind === "rampage") {
+    label = d.combo > 1 ? "连撞 ×" + d.combo : "得分"
+    value = whole(d.score)
+    ratio = d.comboTime / 4
+    warn = false
+  } else if (kind === "daily") {
+    label = "用时 " + clockText(d.elapsed)
+  }
+  if (kind === "story" && d.config.limit) put("unit", (Number.isFinite(distance) ? "/ " + km(distance) + " km · " : "km · ") + "剩 " + clockText(d.config.limit - d.elapsed))
+  put("gauge-label", label)
+  put("gauge-value", value)
+  css("gauge-bar", "transform", `scaleX(${clamp(ratio).toFixed(3)})`)
+  flag("gauge", "warn", warn)
+  put("speed", String(Math.round(Math.abs(d.speed) * 3.6)))
+  put("gear", d.gear)
+  if (ui.knob) {
+    const i = GEARS.indexOf(d.gear)
+    css("knob", "--g", String(i))
+    if (shown.get("gear.on") !== d.gear) {
+      shown.set("gear.on", d.gear)
+      for (const el of root.querySelectorAll<HTMLElement>("[data-gear]")) el.classList.toggle("on", el.dataset.gear === d.gear)
+    }
+  }
+  const lit = blinkOn(d.elapsed)
+  flag("blink-left", "on", lit && (d.hazard || d.blink < 0))
+  flag("blink-right", "on", lit && (d.hazard || d.blink > 0))
+  flag("signal-left", "on", d.blink < 0)
+  flag("signal-right", "on", d.blink > 0)
+  flag("beam", "on", d.beam)
+  flag("hazard", "on", d.hazard)
+  flag("flash", "on", d.flash > 0)
+  flag("uturn", "off", !d.canTurn)
+  flag("spin", "off", !d.canSpin)
+  css("energy", "transform", `scaleX(${(d.energy / 100).toFixed(2)})`)
+  const droning = !!d.mission?.drone?.on
+  flag("drone", "off", droning)
+  if (ui.rim) css("rim", "transform", `rotate(${(d.steer * (vehicle.kind === "moto" ? 32 : 105)).toFixed(1)}deg)`)
+  if (ui.wheel) {
+    const turn = String(Math.round(d.steer * 100))
+    if (shown.get("wheel.now") !== turn) {
+      shown.set("wheel.now", turn)
+      ui.wheel.setAttribute("aria-valuenow", turn)
+    }
+  }
+  const now = performance.now()
+  put("message", now < messageUntil ? message : "")
+  if (shown.get("tone") !== messageTone) {
+    shown.set("tone", messageTone)
+    ui.message.dataset.tone = messageTone
+  }
+  let count = ""
+  if (motion && net.state) {
+    const s = net.state,
+      self = s.players.find((p) => p.slot === net.slot)
+    count = net.reconnecting
+      ? "正在重连…"
+      : s.stage === "countdown"
+        ? String(Math.max(1, Math.ceil(s.left / 1000)))
+        : self?.result
+          ? (self.result === "finish" ? "到终点了" : "撞坏了") + "，等其他人"
+          : d.elapsed < 0.9
+            ? "出发"
+            : ""
+  }
+  put("count", count)
+  flag("count", "big", count.length <= 2)
+  put("line", d.mission?.line ?? "")
+  // Eyelids close in the first story, and the screen dips to black while an exit changes the road.
+  const lids = d.mission?.lids ?? 0
+  overlay(lidUp, "transform", `translateY(${(lids * 52 - 101).toFixed(1)}%)`)
+  overlay(lidDown, "transform", `translateY(${(101 - lids * 49).toFixed(1)}%)`)
+  overlay(fade, "opacity", Math.max(smooth(105, 160, d.branch ? d.offset : 0), fresh).toFixed(2))
+}
+const painted = new Map<HTMLElement, string>()
+function overlay(el: HTMLElement, property: string, value: string) {
+  if (painted.get(el) === value && el.style.getPropertyValue(property)) return
+  painted.set(el, value)
+  el.style.setProperty(property, value)
+}
+let fresh = 0 // black left over after an exit
+
+// ---- Online --------------------------------------------------------------
 const net = new RaceLink(roomEndpoint(), networkUpdate, notify)
 const rules = defaults()
-let pane: Pane = "index"
-let motion: RaceMotion | undefined
-let place = 1
+let pane: Pane = "index",
+  motion: RaceMotion | undefined,
+  place = 1
 function networkUpdate() {
   const s = net.state
   if (s && (s.stage === "racing" || s.stage === "countdown")) {
     if (!motion || motion.code !== s.code) {
       motion?.dispose()
-      motion = new RaceMotion(world, s, net.slot)
+      motion = new RaceMotion(world, s, net.slot, find("labels"))
       d = motion.drive
-      messageTime = radioUntil = 0
-      radioPlayed = false
+      messageUntil = 0
       show("drive")
     }
     return
   }
   motion?.dispose()
   motion = undefined
-  show("network")
+  if (screen === "online") redraw()
+  else show("online")
 }
-function networkAction(key: string) {
+function online(key: string, index: number) {
   const outfit = { car: profile.data.car, paint: profile.data.paint }
   switch (key) {
-    case "network":
+    case "online":
       pane = "index"
-      show("network")
-      break
+      return show("online")
     case "net-create":
       pane = "create"
-      show("network")
-      break
+      return show("online")
     case "net-join":
       pane = "join"
-      show("network")
-      document.getElementById("code")?.focus()
-      break
+      show("online")
+      return document.getElementById("code")?.focus()
     case "net-match":
-      net.join({ t: "match", ...outfit })
-      break
-    case "net-weather":
-      rules.rain = !rules.rain
-      show("network")
-      break
+      return net.join({ t: "match", ...outfit })
+    case "net-race":
+      rules.race = index === 1
+      return redraw()
+    case "net-smash":
+      rules.smash = index === 1
+      return redraw()
+    case "net-car":
+      rules.car = index - 1
+      return redraw()
     case "net-flow":
-      rules.flow = (rules.flow + 1) % 3
-      show("network")
-      break
+      rules.flow = index
+      return redraw()
+    case "net-weather":
+      rules.weather = index
+      return redraw()
+    case "net-clock":
+      rules.clock = index
+      return redraw()
+    case "net-public":
+      rules.open = !rules.open
+      return redraw()
     case "net-open":
-      net.join({ t: "create", ...rules, ...outfit })
-      break
+      return net.join({ t: "create", rules: { ...rules }, ...outfit })
     case "net-enter": {
-      const code = (document.getElementById("code") as HTMLInputElement)?.value.trim()
-      if (!/^\d{6}$/.test(code)) {
-        notify("请输入六位房间号")
-        return
-      }
-      net.join({ t: "join", code, ...outfit })
-      break
+      const code = (document.getElementById("code") as HTMLInputElement | null)?.value.trim() ?? ""
+      if (!/^\d{6}$/.test(code)) return notify("请输入六位房间号")
+      return net.join({ t: "join", code, ...outfit })
+    }
+    case "net-copy": {
+      const code = net.state?.code ?? ""
+      void Promise.resolve(navigator.clipboard?.writeText(code) ?? Promise.reject())
+        .then(() => notify("房间号已复制"))
+        .catch(() => notify("复制不了，请手动记下 " + code))
+      return
     }
     case "net-ready":
-      net.send({ t: "ready", ready: !net.state?.players.find((p) => p.slot === net.slot)?.ready })
-      break
+      return net.send({ t: "ready", ready: !net.state?.players.find((p) => p.slot === net.slot)?.ready })
     case "net-go":
-      net.send({ t: "go" })
-      break
+      return net.send({ t: "go" })
     case "net-home":
       net.leave()
-      show("home")
-      break
+      return show("home")
     case "net-leave":
       pane = "index"
-      net.leave()
-      break
+      return net.leave()
   }
 }
-function renderPlatform() {
-  const el = document.querySelector("#platform")
-  if (el) el.outerHTML = platformOptions(profile, bridge)
-}
-function notify(text: string) {
-  clearTimeout(toastTimer)
-  toast.textContent = text
-  toast.hidden = false
-  toastTimer = window.setTimeout(() => {
-    toast.hidden = true
-  }, 2400)
-}
-function canChangeWeather() {
-  return mode !== "daily" && mode !== "story"
-}
-function settingsPage() {
-  return settings(prefs(), d.config.rain, canChangeWeather(), platformOptions(profile, bridge))
-}
-function show(next: Screen) {
-  if (next === "settings" && screen === "settings") {
-    const template = document.createElement("template")
-    template.innerHTML = settingsPage()
-    for (const label of template.content.querySelectorAll<HTMLElement>("[data-action] strong")) {
-      const name = label.parentElement!.dataset.action
-      const active = root.querySelector('[data-action="' + name + '"] strong')
-      if (active) active.innerHTML = label.innerHTML
-    }
-    return
-  }
-  controls.clear()
-  motor.stop()
-  fpsFrames = fpsTime = 0
-  screen = next
-  debt = 0
-  clock = performance.now()
-  root.dataset.screen = screen
-  switch (next) {
-    case "home":
-      d = setup()
-      root.innerHTML = lobby(d)
-      break
-    case "events":
-      root.innerHTML = choices(mode)
-      break
-    case "chapters":
-      root.innerHTML = storyList(profile.data)
-      break
-    case "brief":
-      d = setup()
-      root.innerHTML = brief(d)
-      break
-    case "garage":
-      preview = new Drive(entry("sprint", 0, picked(profile.data, car, paint), prefs().rain))
-      root.innerHTML = garage(profile.data, car, paint)
-      break
-    case "rank":
-      root.innerHTML = ranking(profile, board)
-      void ranks(false)
-      break
-    case "network":
-      root.innerHTML = onlinePanel(net, pane, rules)
-      break
-    case "drive":
-      root.innerHTML = hud(prefs(), d)
-      labels = {}
-      for (const id of [
-        "section",
-        "distance",
-        "progress",
-        "timer",
-        "hint",
-        "speed",
-        "condition",
-        "energy",
-        "message",
-        "goal",
-        "radio",
-        "net-state",
-        "fps",
-      ])
-        labels[id] = document.getElementById(id)!
-      labels.wheel = root.querySelector<HTMLElement>("[data-control=wheel] svg")!
-      updateHud()
-      break
-    case "settings":
-      root.innerHTML = settingsPage()
-      break
-    case "pause":
-      root.innerHTML = motion ? onlinePause() : pause(d)
-      break
-    case "finish":
-      if (award) root.innerHTML = result(d, award, bridge.canSubmit)
-      break
-  }
-  if (next !== "drive") fx.className = ""
-}
-async function ranks(refresh: boolean) {
-  const list = document.querySelector<HTMLElement>("#ranks")!
-  if (list.dataset.busy) return
-  list.dataset.busy = "true"
+
+// ---- Leaderboards --------------------------------------------------------
+let submitting = false
+async function loadRanks(refresh: boolean) {
+  const list = document.getElementById("ranks"),
+    asked = board
+  if (!list) return
   try {
-    const rows = await bridge.scores(board, refresh)
+    const rows = await bridge.scores(asked, refresh)
+    if (!list.isConnected) return
     list.replaceChildren()
-    if (!rows.length) list.textContent = "暂无上榜成绩"
+    if (!rows.length) list.textContent = "还没有人上榜，第一名的位置空着"
     for (const row of rows) {
       const line = document.createElement("div")
-      for (const value of [row.rank, row.nickname || "车手", meter(row.score)]) {
-        const label = document.createElement("span")
-        label.textContent = String(value)
-        line.append(label)
+      for (const value of [row.rank, row.nickname || "一位车手", rankValue(asked, row.score)]) {
+        const cell = document.createElement("span")
+        cell.textContent = String(value)
+        line.append(cell)
       }
       list.append(line)
     }
   } catch {
-    list.textContent = bridge.canRank
-      ? (bridge.preview ? "预览 · " : "榜单 · ") + (bridge.rankStatus || "读取失败，稍后再试")
-      : "在 B 站 Toy 中查看平台排行"
-  } finally {
-    delete list.dataset.busy
+    if (list.isConnected) list.textContent = bridge.canRank ? "榜单没读出来：" + (bridge.rankStatus || "稍后再试") : "在 B 站里打开，就能看到全站排行"
   }
 }
-async function submit() {
-  const el = document.getElementById("upload")
-  if (!el || !award?.ok || submitBusy) return
-  if (d.config.mode === "daily" && d.config.day !== dayKey()) {
-    notify("今日挑战已更新，请重新挑战")
-    return
-  }
-  submitBusy = true
-  el.textContent = "等待平台确认…"
+async function submit(target: number, score: number, note: string) {
+  if (submitting) return
+  submitting = true
+  const label = document.getElementById("upload")
+  if (label) label.textContent = "正在上传…"
   try {
-    const value = await bridge.submit(award.board, award.score, d.config.car.name)
-    el.textContent = "已同步 · 总榜最佳 " + meter(value)
-    ;(el.parentElement as HTMLButtonElement).disabled = true
+    const value = await bridge.submit(target, score, note)
+    if (label) label.textContent = "已上榜 · " + rankValue(target, value)
+    else notify("已上传 " + rankValue(target, value))
   } catch {
-    el.textContent = "未上榜 · 点击重试"
+    if (label) label.textContent = "没传上去，再试一次"
+    else notify(bridge.canSubmit ? "没传上去，稍后再试" : "在 B 站里打开才能上传")
   } finally {
-    submitBusy = false
+    submitting = false
   }
 }
-function launch() {
-  d = setup()
+
+// ---- Actions -------------------------------------------------------------
+function command(c: Command) {
+  if (motion) net.command(c)
+  else {
+    d.command(c)
+    drain()
+  }
+}
+const save = () => {
+  profile.saveChoices()
+  if (screen !== "settings" && screen !== "drive") void bridge.flush()
+}
+const drivers: Partial<Record<string, Command>> = {
+  horn: "horn",
+  beam: "beam",
+  flash: "flash",
+  hazard: "hazard",
+  "signal-left": "left",
+  "signal-right": "right",
+  uturn: "uturn",
+  spin: "spin",
+  kick: "kick",
+  reset: "reset",
+}
+function open(next: Mode) {
+  mode = next
+  seed = Math.floor(Math.random() * 1e9)
   award = undefined
-  messageTime = radioUntil = 0
-  radioPlayed = false
-  show("drive")
+  d = setup()
+  show("ready")
 }
 function action(key: string) {
-  if (key === "quick" && screen !== "home") return
   motor.unlock()
   if (key === "wake") return
-  if (key === "horn") {
-    motor.fx("horn")
-    return
-  }
-  motor.fx("click")
-  if (key === "network" || key.startsWith("net-")) {
-    networkAction(key)
-    return
-  }
-  const save = () => {
-    profile.saveChoices()
-    if (screen !== "settings" && screen !== "drive") void bridge.flush()
-  }
-  if (key.startsWith("tab-")) {
-    for (const b of root.querySelectorAll<HTMLElement>(".tabs button"))
-      b.setAttribute("aria-pressed", String(b.dataset.action === key))
-    for (const group of root.querySelectorAll<HTMLElement>("[data-tab]"))
-      group.hidden = group.dataset.tab !== key.slice(4)
-    renderPlatform()
-    return
-  }
-  if (key.startsWith("mode-")) {
-    const chosen = modes.find((m) => m.id === key.slice(5))
-    if (!chosen) return
-    if (chosen.id === "story") {
-      show("chapters")
+  const now = performance.now()
+  if (screen === "drive") {
+    const c = drivers[key]
+    if (c) {
+      // Two touches reporting one press must not toggle a lamp twice.
+      if (c !== "horn" && now - (stamps.get(key) ?? 0) < 90) return
+      stamps.set(key, now)
+      if (!commands.includes(c)) return
+      if (motion && c === "horn") motor.fx("horn", d.config.car.kind)
+      command(c)
+      if (c === "flash" || c === "beam" || c === "hazard" || c === "left" || c === "right") motor.fx("click")
+      if (key === "reset") {
+        ui.drawer.hidden = true
+        say("已复位")
+      }
       return
     }
-    mode = chosen.id
-    show(mode === "daily" || mode === "surge" ? "brief" : "home")
+    if (key.startsWith("gear-")) {
+      const g = key.slice(5) as Command
+      if (g !== d.gear) command(g)
+      return
+    }
+    if (key === "shift-up" || key === "shift-down") {
+      const i = clamp(GEARS.indexOf(d.gear) + (key === "shift-up" ? -1 : 1), 0, 3)
+      if (GEARS[i] !== d.gear) command(GEARS[i])
+      return
+    }
+  }
+  if (key === "quick") {
+    if (screen === "home") return open("normal")
+    if (screen === "ready") return show("drive")
+    if (screen === "pause") return show("drive")
+    return
+  }
+  if (key !== "pause") motor.fx("click")
+  const [name, raw] = key.split(":"),
+    index = Number(raw)
+  if (name === "online" || name.startsWith("net-")) return online(name, index)
+  if (key.startsWith("mode-")) {
+    const next = modes.find((m) => m.id === key.slice(5))
+    if (next) open(next.id)
     return
   }
   if (key.startsWith("chapter-")) {
-    const i = Number(key.slice(8))
-    if (!chapters[i] || (i > 0 && !(profile.data.story & (1 << (i - 1))))) return
-    chapter = i
-    mode = "story"
-    show("brief")
-    return
+    chapter = clamp(Number(key.slice(8)), 0, chapters.length - 1)
+    return open("story")
+  }
+  if (key.startsWith("car-")) {
+    car = clamp(Number(key.slice(4)), 0, cars.length - 1)
+    paint = car === profile.data.car ? profile.data.paint : 0
+    return redraw()
   }
   if (key.startsWith("paint-")) {
     const i = Number(key.slice(6)),
-      t = finishes[i]
-    if (profile.data.metres < t.requirement) {
-      notify("累计行驶 " + (t.requirement / 1000).toFixed(1) + " 公里解锁")
-      return
-    }
+      f = finishes[i]
+    if (profile.data.metres < f.requirement) return notify("累计行驶 " + f.requirement / 1000 + " 公里解锁" + f.name)
     paint = i
-    show("garage")
-    return
+    return redraw()
   }
   if (key.startsWith("board-")) {
-    board = Number(key.slice(6))
-    show("rank")
+    board = clamp(Number(key.slice(6)), 1, 5)
+    return show("rank")
+  }
+  if (key.startsWith("emote-")) {
+    const e = Number(key.slice(6))
+    if (motion) net.send({ t: "emote", e })
+    else world.emote(emotes[e])
+    ui.emotes.hidden = true
     return
   }
-  switch (key) {
-    case "start":
-    case "quick":
-      if (mode === "story" || mode === "surge" || mode === "daily") show("brief")
-      else launch()
-      break
+  const p = prefs()
+  switch (name) {
     case "launch":
+      return show("drive")
+    case "leave-ready":
+      return show(mode === "story" ? "story" : "home")
     case "restart":
-      launch()
-      break
+      return open(mode)
     case "next":
-      if (chapter < chapters.length - 1) {
-        chapter++
-        show("brief")
-      }
-      break
+      chapter = Math.min(chapter + 1, chapters.length - 1)
+      return open("story")
     case "home":
-      show("home")
-      break
-    case "events":
-      show("events")
-      break
-    case "chapters":
-      show("chapters")
-      break
+      return show("home")
+    case "story":
+      return show("story")
     case "garage":
       car = profile.data.car
       paint = profile.data.paint
-      show("garage")
-      break
-    case "car-prev":
-    case "car-next":
-      car = (car + cars.length + (key === "car-prev" ? -1 : 1)) % cars.length
-      paint = car === profile.data.car ? profile.data.paint : 0
-      show("garage")
-      break
+      world.orbit = 0.62
+      return show("garage")
     case "equip":
       if (profile.data.metres < cars[car].requirement) return
       profile.data.car = car
       profile.data.paint = paint
       save()
-      if (!canChangeWeather()) mode = "sprint"
-      show("home")
-      break
+      return show("home")
     case "rank":
-      board = eventFor(d).board
-      show("rank")
-      break
+      if (award && screen === "result") board = award.board
+      return show("rank")
     case "refresh":
-      void ranks(true)
-      break
+      return void loadRanks(true)
     case "submit":
-      void submit()
-      break
+      if (!award?.ok) return
+      if (d.config.mode === "daily" && d.config.day !== dayKey()) return notify("今天的路已经换了，再跑一趟吧")
+      return void submit(award.board, award.score, d.config.car.name)
+    case "submit-total":
+      return void submit(5, Math.min(scoreCap, profile.data.metres), "累计里程")
     case "settings":
       last = screen
-      show("settings")
-      break
+      return show("settings")
     case "back":
       void bridge.flush()
-      show(last)
-      break
+      return show(last)
     case "pause":
-      if (screen === "network") {
-        networkAction("net-home")
-        break
-      }
+      if (editor) return editor.close(false)
       if (screen === "drive") {
         if (motion) net.clearControls()
         show("pause")
-        void bridge.flush()
-      } else if (screen === "pause") show("drive")
-      else if (screen === "settings") {
-        void bridge.flush()
-        show(last)
-      } else if (screen !== "home") show("home")
-      break
+        return void bridge.flush()
+      }
+      if (screen === "pause") return show("drive")
+      if (screen === "settings") return action("back")
+      if (screen === "ready") return action("leave-ready")
+      if (screen === "online") return online("net-home", 0)
+      if (screen !== "home") return show("home")
+      return
     case "resume":
+      return show("drive")
+    case "reset-go":
       show("drive")
-      break
+      command("reset")
+      return
     case "park":
-      d.endCruise()
-      drainEvents()
-      break
-    case "recover":
-      d.resetPosition()
-      show("drive")
-      break
-    case "latch":
-      prefs().latch = !prefs().latch
-      save()
-      show(screen)
-      break
-    case "lefty":
-      prefs().lefty = !prefs().lefty
-      save()
-      show(screen)
-      break
-    case "fps":
-      prefs().fps = !prefs().fps
-      save()
-      show(screen)
-      break
-    case "music":
-      prefs().music = motor.music = !prefs().music
-      if (motor.music) motor.unlock()
-      save()
-      show(screen)
-      break
-    case "wheel":
-      prefs().wheel = !prefs().wheel
-      save()
-      show(screen)
-      break
+      d.endTrip()
+      return drain()
     case "camera":
-      prefs().cabin = !prefs().cabin
+      p.cabin = !p.cabin
       save()
-      if (screen === "settings") show(screen)
+      root.querySelector(".hud")?.classList.toggle("cabin", p.cabin)
+      return
+    case "emotes":
+      ui.drawer.hidden = true
+      ui.emotes.innerHTML = emotes.map((e, i) => `<button type="button" data-action="emote-${i}">${e}</button>`).join("")
+      ui.emotes.hidden = !ui.emotes.hidden
+      return
+    case "drawer":
+      ui.emotes.hidden = true
+      ui.drawer.hidden = !ui.drawer.hidden
+      return
+    case "layout":
+      ui.drawer.hidden = true
+      controls.clear()
+      editor = new LayoutEditor(stage, () => turned, (saved) => {
+        editor = undefined
+        clock = performance.now()
+        if (saved) notify("按键布局已保存")
+      })
+      return
+    case "drone":
+      if (d.mission?.deploy) {
+        d.mission.deploy(d)
+        motor.fx("lift")
+      }
+      return
+    case "turn":
+      p.turn = index
+      save()
+      if (bridge.canRotate) void bridge.rotate(index ? { orientation: "landscape", immersive: true } : { orientation: "auto", immersive: false })
+      fit()
+      return redraw()
+    case "view":
+      p.cabin = index === 1
+      break
+    case "steer":
+      p.wheel = index === 1
       break
     case "weather":
-      if (!canChangeWeather()) return
-      d.config.rain = prefs().rain = !prefs().rain
-      save()
-      show(screen)
+    case "clock":
+      p[name] = index
+      if (screen === "ready") d = setup()
       break
-    case "quality":
-      prefs().auto = !prefs().auto
-      world.quality(prefs().auto)
-      save()
-      show(screen)
+    case "lefty":
+      p.lefty = !p.lefty
+      break
+    case "latch":
+      p.latch = !p.latch
+      break
+    case "tips":
+      p.tips = !p.tips
+      break
+    case "light":
+      p.light = !p.light
       break
     case "audio":
-      prefs().audio = motor.enabled = !prefs().audio
-      if (motor.enabled) motor.unlock()
-      save()
-      show(screen)
+      p.audio = !p.audio
       break
-    case "orientation": {
-      const wide = bridge.container?.orientation !== "landscape"
-      void bridge.rotate({ orientation: wide ? "landscape" : "portrait", immersive: wide })
+    case "fps":
+      p.fps = !p.fps
       break
-    }
     case "sync":
-      void bridge.retry()
-      break
+      return void bridge.retry()
+    default:
+      return
   }
+  applyPrefs()
+  motor.unlock()
+  save()
+  redraw()
 }
+const stamps = new Map<string, number>()
 root.addEventListener("click", (e) => {
-  const id = (e.target as HTMLElement).closest<HTMLElement>("[data-action]")?.dataset.action
-  if (id) action(id)
+  const el = (e.target as HTMLElement).closest<HTMLElement>("[data-action]")
+  if (el?.dataset.action && !(el as HTMLButtonElement).disabled) action(el.dataset.action)
 })
-const say = (str: string) => {
-  message = str
-  messageTime = d.elapsed + 1.05
+root.addEventListener("input", (e) => {
+  const el = e.target as HTMLInputElement,
+    n = Number(el.value),
+    out = el.parentElement?.querySelector("output")
+  switch (el.dataset.slide) {
+    case "music":
+      prefs().music = n
+      motor.volume = n / 100
+      if (out) out.textContent = n ? n + "%" : "关"
+      save()
+      return
+    case "net-cap":
+      rules.cap = n
+      if (out) out.textContent = n + " km/h"
+      return
+    case "net-ramps":
+      rules.ramps = n
+      if (out) out.textContent = n + " m"
+  }
+})
+// Dragging anywhere beside the garage panel turns the car around.
+let orbiting: { id: number; at: number } | undefined
+root.addEventListener("pointerdown", (e) => {
+  if ((e.target as HTMLElement).id === "turntable") orbiting = { id: e.pointerId, at: turned ? e.clientY : e.clientX }
+})
+window.addEventListener("pointermove", (e) => {
+  if (e.pointerId !== orbiting?.id) return
+  const at = turned ? e.clientY : e.clientX
+  world.orbit -= (at - orbiting.at) * 0.009
+  orbiting.at = at
+})
+for (const name of ["pointerup", "pointercancel"] as const) window.addEventListener(name, () => (orbiting = undefined))
+
+// ---- Events --------------------------------------------------------------
+const lines: Partial<Record<DriveEvent, () => void>> = {
+  smash: () => say(d.combo > 1 ? `连撞 ×${d.combo}　+${100 * Math.min(d.combo, 10)}` : "撞飞 +100", "hot"),
+  impact: () => d.mission || say(d.config.smash ? "撞上了" : `碰撞　完好度 ${100 - d.damage}%`, "bad"),
+  scrape: () => d.mission || d.config.smash || say(`剐蹭护栏　完好度 ${100 - d.damage}%`, "bad"),
+  fall: () => say("摔车了", "bad"),
+  close: () => say("贴身超车 +80", "good"),
+  jump: () => say("飞跃 +150", "good"),
+  bounce: () => say("踩顶 +120", "good"),
+  spin: () => say("360° +50", "good"),
+  exit: () => say("驶入 " + d.route.biome(d.s).name, "good", 2.4),
+  refuse: () => say("停稳了再换挡", "bad"),
+  hitkick: () => say("请下车", "hot"),
+  ring: () => say("信号 +1", "good", 0.7),
+  melon: () => say("掉瓜了！", "bad"),
 }
 function handle(event: DriveEvent) {
-  motor.fx(event)
-  if (event === "impact" || event === "smash") world.burst(d)
-  if (event === "impact") {
-    world.impact(0.116)
-    fx.classList.remove("hit")
-    void fx.offsetWidth
-    fx.classList.add("hit")
-    say("碰撞  ·  车况 " + (100 - d.damage) + "%")
+  motor.fx(event, d.config.car.kind)
+  lines[event]?.()
+  if (event === "impact" || event === "wreck" || event === "fall") {
+    hurt.classList.remove("on")
+    void hurt.offsetWidth
+    hurt.classList.add("on")
+    if (touch) navigator.vibrate?.(event === "impact" ? 35 : 80)
   }
-  if (event === "smash") {
-    world.impact(0.074)
-    say("破浪撞击 +350")
-  }
-  if (event === "close") say("贴身超车 +150")
-  if (event === "jump") say("腾空 +175")
-  if (event === "lift") say("喷射升空")
-  if (event === "land") world.impact(0.064)
+  if (event === "exit") fresh = 1
   if (event === "finish" || event === "wreck" || event === "timeout") {
+    if (motion) return
     const receipt = profile.finish(d)
     if (receipt) {
       award = receipt
-      show("finish")
+      ended = 0.9
       void bridge.flush()
     }
   }
 }
-function drainEvents() {
+let ended = 0 // lets the last moment play out before the result card
+function drain() {
+  if (d.events.length) world.react(d, d.events)
   for (const event of d.events) handle(event)
   d.events.length = 0
-}
-function put(id: string, value: string) {
-  if (labels[id].textContent !== value) labels[id].textContent = value
-}
-function updateHud() {
-  const cruise = d.config.mode === "cruise"
-  const s = cruise ? d.s % DISTANCE : d.s
-  put("section", district(s).name)
-  put("distance", meter(cruise ? d.s : d.config.distance - d.s) + " m")
-  put("timer", timeLabel(d.config.limit ? d.config.limit - d.elapsed : d.elapsed))
-  put("goal", counter(d))
-  put("speed", String(Math.round(d.speed * 3.6)))
-  put("condition", 100 - d.damage + "%")
-  labels.condition.parentElement!.classList.toggle("danger", d.damage >= 70)
-  labels.energy.style.clipPath = "inset(0 " + (100 - d.boost) + "% 0 0)"
-  labels.progress.style.transform = "scaleX(" + s / DISTANCE + ")"
-  labels.hint.hidden = d.elapsed > 0 || !!motion
-  if (motion && net.state) {
-    const s = net.state,
-      self = s.players.find((p) => p.slot === net.slot)
-    put("goal", "第 " + place + " / " + s.players.length)
-    const line = net.reconnecting
-      ? "正在重连…"
-      : s.stage === "countdown"
-        ? "按住油门 · " + Math.max(1, Math.ceil(s.left / 1000))
-        : self?.result
-          ? (self.result === "finish" ? "已冲线" : "本车已退赛") + " · 等待对手"
-          : d.elapsed < 1
-            ? "出发！"
-            : s.left < 10000
-              ? "剩余 " + Math.ceil(s.left / 1000) + " 秒"
-              : ""
-    put("net-state", line)
-  }
-  if (d.config.mode === "story" && d.s >= 610 && !radioPlayed) {
-    radioPlayed = true
-    radioUntil = d.elapsed + 3.2
-  }
-  if (d.config.mode === "story" && radioPlayed && d.elapsed < radioUntil)
-    put("radio", chapters[d.config.chapter].radio)
-  labels.radio.hidden = d.elapsed >= radioUntil || messageTime > d.elapsed
-  put("message", messageTime > d.elapsed ? message : "")
-  if (labels.wheel) labels.wheel.style.transform = "rotate(" + d.steer * 88 + "deg)"
-  fx.classList.toggle("turbo", d.boosting)
 }
 function interrupt() {
   controls.clear()
   motor.stop()
+  if (editor) editor.close(false)
   if (motion) net.clearControls()
-  else if (screen === "drive") show("pause")
+  else if (screen === "drive" && !d.result) show("pause")
   void bridge.flush()
 }
 window.addEventListener("blur", interrupt)
@@ -626,14 +789,14 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) interrupt()
   else net.foreground()
 })
-window.addEventListener("resize", () => {
-  controls.clear()
-  world.resize()
-  renderPlatform()
-})
-let fpsFrames = 0,
+window.addEventListener("resize", fit)
+
+// ---- Loop ----------------------------------------------------------------
+let clock = performance.now(),
+  debt = 0,
+  hudAt = 0,
+  fpsFrames = 0,
   fpsTime = 0
-let hudAt = 0
 function frame(now: number) {
   requestAnimationFrame(frame)
   const elapsed = Math.max(0, (now - clock) / 1000)
@@ -642,70 +805,78 @@ function frame(now: number) {
     return
   }
   const driving = screen === "drive"
-  const menu =
-    !driving && screen !== "pause" && screen !== "finish" && !(screen === "settings" && last === "pause")
-  if (!driving && elapsed < 1 / 32) return
+  // Menus do not need every refresh.
+  if (!driving && elapsed < 1 / 45) return
   clock = now
   const dt = Math.min(elapsed, 0.1)
   if (motion && net.state) {
     if (driving) net.controls(controls.state)
-    place = motion.update(net.state, (performance.now() - net.received) / 1000, dt, prefs().cabin, driving)
+    place = motion.update(net.state, (performance.now() - net.received) / 1000, dt, driving)
     if (!driving) d.events.length = 0
   }
   if (driving) {
     if (prefs().fps) {
-      labels.fps.hidden = false
+      ui.fps.hidden = false
       fpsFrames++
       fpsTime += elapsed
       if (fpsTime >= 0.75) {
         put("fps", Math.round(fpsFrames / fpsTime) + " FPS")
         fpsFrames = fpsTime = 0
       }
-    } else labels.fps.hidden = true
-    if (!motion) {
+    }
+    if (!motion && !editor) {
       debt += dt
       while (debt >= STEP) {
-        d.step(controls.state)
         debt -= STEP
         if (d.result) break
+        d.step(controls.state)
       }
     }
-    drainEvents()
-    if (screen === "drive" && now - hudAt > 1000 / 60 - 1.5) {
+    fresh = Math.max(0, fresh - dt * 2.2)
+    drain()
+    if (now - hudAt > 15) {
       updateHud()
       hudAt = now
     }
-    motor.update(d, screen === "drive")
+    motor.update(d, !d.result, dt, blinkOn(d.elapsed))
+    if (d.result && !motion && (ended -= dt) <= 0) show("result")
   }
-  world.render(
-    screen === "garage" ? preview : d,
-    menu ? "garage" : prefs().cabin ? "cabin" : "chase",
-    driving || menu ? dt : 0,
-    controls.state.brake,
-    prefs().wheel,
-    screen === "garage",
-  )
+  let view: CameraMode = prefs().cabin ? "cabin" : "chase"
+  if (screen === "garage") view = "garage"
+  else if (screen === "home" || screen === "story" || screen === "rank" || (screen === "online" && !motion) || (screen === "settings" && last === "home")) view = "home"
+  const still = screen === "pause" || screen === "result" || (screen === "settings" && last !== "home") || !!editor
+  world.render(view === "garage" ? sample() : d, view, still && !motion ? 0 : dt)
+}
+// The menu scenes show the chosen vehicle, not the one from the last trip.
+let sampled: Drive | undefined
+function sample() {
+  const want = picked(profile.data, car, paint)
+  if (sampled?.config.car.id !== want.id || sampled.config.car.color !== want.color) sampled = begin(entry("normal", 0, want, { weather: "clear", clock: "day" }, 5))
+  return sampled
 }
 function present() {
-  motor.music = prefs().music
-  motor.enabled = prefs().audio
-  motor.onTrackError = () => {
-    notify("本次未能加载配乐，下次驾驶会重试")
-  }
-  if (!prefs().auto) world.quality(false)
+  applyPrefs()
+  motor.onTrackError = () => notify("背景音乐没加载出来，下次出发再试")
+  fit()
   show("home")
-  world.render(d, "garage", 0, false)
-  performance.mark("tidal-drawn")
-  requestAnimationFrame(() => performance.mark("tidal-ready"))
+  world.render(d, "home", 0)
+  performance.mark("king-drawn")
+  requestAnimationFrame(() => {
+    performance.mark("king-ready")
+    const cover = document.getElementById("loading")
+    cover?.classList.add("gone")
+    setTimeout(() => cover?.remove(), 500)
+    setTimeout(() => world.warm(), 650)
+  })
   requestAnimationFrame(frame)
-  // The publishing emulator places its own phone toolbar above a second frame.
-  // Its Web SDK does not provide the App safe-area callback. Real SDK insets win.
+  // The publishing emulator puts a phone toolbar above a second frame, and its Web SDK
+  // does not report a safe area. Real SDK insets win.
   if (bridge.preview && window.parent !== window.top) document.documentElement.classList.add("toy-emulator")
   connect(bridge)
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault()
     interrupt()
-    notify("图形环境中断，正在恢复")
+    notify("画面中断了，正在恢复")
   })
   canvas.addEventListener("webglcontextrestored", () => {
     world.resize()

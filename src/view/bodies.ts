@@ -1,10 +1,13 @@
-import { MeshBatch, type P } from "./mesh"
+import { MeshBatch, shade, type P } from "./mesh"
 
+const rubber = 0x111a23,
+  graphite = 0x28323d,
+  bright = 0xe1e6e9,
+  rim = 0xc1ced4
 const black = 0x0d161f,
   carbon = 0x283543,
   alloy = 0x96acb6,
-  white = 0xffffff,
-  blue = 0x65f6ff
+  white = 0xffffff
 
 // A separate body shell is built for each chassis. All share the wheel geometry and contact points.
 export function utility(
@@ -90,7 +93,7 @@ export function utility(
     }
     trim.box(k * 0.79, base - 0.26, end + 0.026, 0.33, 0.435, 0.066, black)
     tail.box(k * 0.811, base - 0.197, end + 0.067, 0.163, 0.262, 0.024, 0xff3f1d)
-    lights.box(k * 0.811, base - 0.325, end + 0.082, 0.16, 0.041, 0.017, 0xffdea4, true)
+    lights.box(k * 0.811, base - 0.325, end + 0.082, 0.16, 0.041, 0.017, 0xffdea4)
     trim.box(k * 0.739, 0.792, -2.142, 0.469, 0.23, 0.057, carbon)
     lights.box(k * 0.74, 0.798, -2.184, 0.409, 0.153, 0.018, 0xffedd0)
     trim.box(k * 0.68, 0.256, end + 0.018, 0.24, 0.114, 0.135, alloy)
@@ -134,101 +137,171 @@ export function utility(
   for (let j = 0; j < 5; j++) trim.box(0, 0.548 + j * 0.069, -2.186, 0.977, 0.019, 0.027, alloy)
 }
 
-export function wing(
-  body: MeshBatch,
-  trim: MeshBatch,
-  glass: MeshBatch,
-  lights: MeshBatch,
-  tail: MeshBatch,
-) {
+
+// Low sports car.
+export function shell(body: MeshBatch, trim: MeshBatch, windows: MeshBatch, lights: MeshBatch, rear: MeshBatch) {
+  // Longitudinal stations define wheel-arch cutouts, haunches, belt line and deck.
   const rows = [
-    [-2.43, 0.29, 0.37, 0.46],
-    [-2.1, 0.875, 0.216, 0.63],
-    [-1.73, 0.917, 0.294, 0.711],
-    [-1.32, 0.89, 0.417, 0.845],
-    [-0.842, 0.937, 0.157, 0.798],
-    [-0.248, 0.822, 0.169, 0.765],
-    [0.43, 0.822, 0.17, 0.799],
-    [0.908, 0.953, 0.237, 0.879],
-    [1.361, 0.884, 0.398, 0.99],
-    [1.883, 0.96, 0.189, 0.954],
-    [2.26, 0.922, 0.264, 0.868],
+    [-2.29, 0.81, 0.27, 0.52, 0.56],
+    [-2.18, 0.985, 0.19, 0.61, 0.67],
+    [-1.91, 1.015, 0.17, 0.69, 0.761],
+    [-1.793, 1.03, 0.55, 0.72, 0.78],
+    [-1.66, 1.04, 0.718, 0.78, 0.808],
+    [-1.46, 1.049, 0.79, 0.837, 0.85],
+    [-1.24, 1.046, 0.79, 0.845, 0.87],
+    [-1.02, 1.012, 0.694, 0.81, 0.876],
+    [-0.92, 1.0, 0.55, 0.8, 0.88],
+    [-0.81, 0.984, 0.174, 0.785, 0.9],
+    [0.77, 1.003, 0.167, 0.817, 0.93],
+    [0.87, 1.04, 0.55, 0.86, 0.961],
+    [1.001, 1.056, 0.71, 0.895, 0.98],
+    [1.25, 1.075, 0.782, 0.901, 0.965],
+    [1.45, 1.074, 0.78, 0.884, 0.965],
+    [1.65, 1.065, 0.69, 0.88, 0.966],
+    [1.77, 1.052, 0.55, 0.872, 0.963],
+    [1.89, 1.03, 0.18, 0.878, 0.94],
+    [2.16, 0.994, 0.2, 0.854, 0.92],
+    [2.245, 0.918, 0.277, 0.778, 0.855],
   ]
-  trim.box(0, 0.177, 0, 1.575, 0.111, 4.218, black)
-  for (const side of [-1, 1]) {
-    const ring = ([z, w, b, t]: number[]): P[] => [
-      [0, b, z],
-      [side * (w - 0.138), b, z],
-      [side * w, b + 0.122, z],
-      [side * w, t - 0.089, z],
-      [side * w * 0.777, t, z],
-      [0, t + 0.062, z],
-    ]
-    for (let i = 1; i < rows.length; i++) {
-      const a = ring(rows[i - 1]),
-        b = ring(rows[i])
-      for (let j = 0; j < 5; j++)
-        (j < 2 ? trim : body).quad(a[j], b[j], b[j + 1], a[j + 1], j < 2 ? carbon : white)
+  const cross = ([z, w, b, m, t]: number[], sign: number): P[] => [
+    [sign * (w - 0.082), b, z],
+    [sign * w, b + 0.24 * (m - b), z],
+    [sign * w, m, z],
+    [sign * w * 0.92, t, z],
+    [sign * w * 0.68, t - 0.027, z],
+    [0, t - 0.009, z],
+  ]
+  for (let side of [-1, 1]) {
+    for (let j = 1; j < rows.length; j++) {
+      const a = cross(rows[j - 1], side),
+        b = cross(rows[j], side)
+      for (let i = 0; i < 5; i++) {
+        body.quad(a[i], a[i + 1], b[i + 1], b[i], shade(0xffffff, [0.61, 0.9, 1.07, 1, 0.91][i]))
+      }
+      trim.quad(a[0], b[0], [0, b[0][1] - 0.025, b[0][2]], [0, a[0][1] - 0.025, a[0][2]], rubber)
     }
-    const edge = (x: number, y: number, z: number): P => [x * side, y, z]
-    glass.quad(
-      edge(0.644, 0.789, -1.248),
-      edge(0.725, 0.86, 0.897),
-      edge(0.535, 1.236, 0.389),
-      edge(0.483, 1.255, -0.197),
-      white,
+    for (const z of [-1.335, 1.33]) {
+      for (let j = 0; j < 12; j++) {
+        const arch = (n: number, r: number): P => [
+          side * (z < 0 ? 1.047 : 1.069),
+          0.355 + Math.sin((Math.PI * n) / 12) * r,
+          z + Math.cos((Math.PI * n) / 12) * r,
+        ]
+        trim.quad(arch(j, 0.4), arch(j + 1, 0.4), arch(j + 1, 0.422), arch(j, 0.422), graphite)
+      }
+    }
+    trim.beam([side * 0.988, 0.292, -0.784], [side * 0.991, 0.776, -0.786], 0.007, graphite, 4)
+    trim.beam([side * 0.991, 0.776, -0.786], [side * 0.916, 0.884, -0.77], 0.007, graphite, 4)
+    trim.beam([side * 1.007, 0.295, 0.463], [side * 1.005, 0.773, 0.705], 0.007, graphite, 4)
+    trim.box(side * 0.97, 0.164, -0.015, 0.125, 0.105, 1.77, rubber)
+    body.box(side * 1.035, 0.201, 0, 0.022, 0.044, 1.69, 0xffffff)
+    trim.quad(
+      [side * 1.022, 0.3, 0.75],
+      [side * 1.044, 0.69, 0.88],
+      [side * 1.021, 0.736, 0.485],
+      [side * 1.009, 0.437, 0.515],
+      rubber,
     )
-    body.beam(edge(0.645, 0.799, -1.245), edge(0.49, 1.235, -0.194), 0.036, white)
-    trim.beam(edge(0.72, 0.87, 0.9), edge(0.54, 1.248, 0.393), 0.052, carbon)
+    trim.beam([side * 0.992, 0.8, 0.41], [side * 1.01, 0.802, 0.65], 0.021, graphite, 5)
+    trim.beam([side * 0.93, 0.941, -0.73], [side * 1.145, 1.016, -0.724], 0.036, graphite)
+    body.box(side * 1.161, 1.048, -0.73, 0.21, 0.097, 0.169, 0xffffff)
+    trim.box(side * 1.16, 1.003, -0.73, 0.207, 0.055, 0.172, rubber)
+    windows.box(side * 1.16, 1.04, -0.639, 0.18, 0.077, 0.01, 0xa6c6d9)
+    const belt = (s: number, y: number, z: number): P => [side * s, y, z]
+    windows.quad(
+      belt(0.914, 0.893, -0.97),
+      belt(0.939, 0.924, 1.04),
+      belt(0.729, 1.342, 0.568),
+      belt(0.718, 1.344, -0.217),
+      0xb1d4e5,
+    )
     body.quad(
-      edge(0.964, 0.914, 0.402),
-      edge(0.97, 0.828, 1.872),
-      edge(1.28, 0.888, 2.286),
-      edge(1.223, 0.945, 1.019),
-      white,
+      belt(0.937, 0.927, 0.92),
+      belt(0.891, 0.926, 1.59),
+      belt(0.707, 1.384, 0.522),
+      belt(0.727, 1.352, 0.388),
+      0xfffaf4,
     )
-    trim.tri(edge(1.03, 0.904, 1.047), edge(1.03, 0.913, 2.08), edge(1.17, 1.353, 1.991), carbon)
-    lights.beam(edge(1.047, 0.914, 1.087), edge(1.171, 1.353, 1.991), 0.019, blue)
-    trim.box(side * 0.909, 0.837, -1.327, 0.36, 0.105, 0.933, black)
-    lights.box(side * 0.915, 0.887, -1.327, 0.058, 0.011, 0.796, blue)
-    trim.box(side * 0.915, 0.187, 0.0, 0.178, 0.115, 1.644, carbon)
-    lights.box(side * 1.01, 0.203, 0.0, 0.034, 0.034, 1.513, blue)
-    trim.box(side * 0.619, 0.44, 2.254, 0.603, 0.394, 0.14, carbon)
-    for (let i = 0; i < 8; i++) {
-      const p = (n: number, r: number): P => [
-        side * 0.619 + Math.sin((n * Math.PI) / 4) * r,
-        0.459 + Math.cos((n * Math.PI) / 4) * r,
-        2.347,
-      ]
-      trim.quad(p(i, 0.224), p(i + 1, 0.224), p(i + 1, 0.178), p(i, 0.178), alloy)
-      lights.quad(p(i, 0.178), p(i + 1, 0.178), p(i + 1, 0.145), p(i, 0.145), blue)
-      trim.tri(p(i, 0.143), p(i + 1, 0.143), [side * 0.619, 0.459, 2.334], black)
+    trim.beam(belt(0.919, 0.895, -0.96), belt(0.94, 0.936, 1.061), 0.022, rubber, 4)
+    trim.beam(belt(0.927, 0.92, 0.54), belt(0.731, 1.344, 0.342), 0.036, rubber, 4)
+    body.beam(belt(0.906, 0.88, -1.047), belt(0.71, 1.365, -0.243), 0.053, 0xffffff, 6)
+    body.beam(belt(0.714, 1.355, -0.24), belt(0.723, 1.356, 0.53), 0.048, 0xffffff, 6)
+    trim.beam(belt(0.909, 0.929, 1.427), belt(0.702, 1.333, 0.57), 0.032, rubber, 4)
+    trim.box(side * 0.688, 0.148, 2.16, 0.46, 0.143, 0.2, rubber)
+    trim.box(side * 0.711, 0.247, 2.237, 0.263, 0.1, 0.08, rim)
+    trim.box(side * 0.711, 0.247, 2.285, 0.218, 0.073, 0.03, 0x05090c)
+    trim.box(side * 0.794, 0.584, 2.256, 0.23, 0.33, 0.06, rubber)
+    for (let i = 0; i < 4; i++)
+      trim.box(side * 0.787, 0.452 + 0.05 * i, 2.297, 0.18, 0.019, 0.014, 0x414959)
+    trim.box(side * 0.689, 0.713, 2.271, 0.43, 0.141, 0.045, 0x340f1c)
+    for (let i = 0; i < 3; i++) {
+      const x = side * (0.556 + i * 0.124)
+      rear.quad(
+        [x - side * 0.047, 0.673, 2.301],
+        [x + side * 0.026, 0.673, 2.301],
+        [x + side * 0.064, 0.753, 2.301],
+        [x - side * 0.01, 0.753, 2.301],
+        0xff4427,
+      )
     }
-    tail.beam(edge(0.176, 0.746, 2.319), edge(0.896, 0.812, 2.319), 0.041, 0xff3311)
-    lights.beam(edge(0.19, 0.547, -2.239), edge(0.843, 0.561, -2.106), 0.045, blue)
+    trim.box(side * 0.659, 0.546, -2.242, 0.437, 0.17, 0.081, rubber)
+    lights.box(side * 0.64, 0.588, -2.289, 0.406, 0.052, 0.022, 0xe0faff)
+    lights.box(side * 0.807, 0.516, -2.292, 0.048, 0.115, 0.019, 0xbfeeff)
+    trim.box(side * 0.689, 0.331, -2.253, 0.335, 0.16, 0.046, 0x161d25)
+    for (let j = 0; j < 3; j++)
+      trim.box(side * 0.687, 0.27 + j * 0.054, -2.28, 0.303, 0.017, 0.045, 0x3e4d59)
   }
-  glass.quad(
-    [-0.644, 0.789, -1.248],
-    [0.644, 0.789, -1.248],
-    [0.483, 1.255, -0.197],
-    [-0.483, 1.255, -0.197],
-    white,
+  windows.quad(
+    [-0.92, 0.876, -1.043],
+    [0.92, 0.876, -1.043],
+    [0.715, 1.349, -0.244],
+    [-0.715, 1.349, -0.244],
+    0xc5e2f8,
   )
-  glass.quad(
-    [-0.725, 0.86, 0.897],
-    [0.725, 0.86, 0.897],
-    [0.535, 1.236, 0.389],
-    [-0.535, 1.236, 0.389],
-    white,
+  windows.quad(
+    [-0.856, 0.946, 1.5],
+    [0.856, 0.946, 1.5],
+    [0.732, 1.353, 0.533],
+    [-0.732, 1.353, 0.533],
+    0xb5d4eb,
   )
-  glass.quad(
-    [-0.535, 1.236, 0.389],
-    [0.535, 1.236, 0.389],
-    [0.483, 1.255, -0.197],
-    [-0.483, 1.255, -0.197],
-    white,
+  body.quad(
+    [-0.729, 1.36, 0.55],
+    [0.729, 1.36, 0.55],
+    [0.716, 1.365, -0.249],
+    [-0.716, 1.365, -0.249],
+    0xffffff,
   )
-  trim.box(0, 0.566, 2.224, 1.839, 0.575, 0.148, black)
-  for (let j = 0; j < 7; j++) trim.box(0, 0.929 + j * 0.015, 1.991 - j * 0.134, 1.24, 0.081, 0.073, carbon)
-  lights.box(0, 0.717, 2.304, 0.281, 0.037, 0.01, blue)
+  trim.quad(
+    [-0.537, 1.372, 0.459],
+    [0.537, 1.372, 0.459],
+    [0.569, 1.373, -0.148],
+    [-0.569, 1.373, -0.148],
+    graphite,
+  )
+  trim.tri([-0.035, 1.383, 0.535], [0.035, 1.383, 0.535], [0, 1.492, 0.569], rubber)
+  for (let i = 0; i < 4; i++)
+    trim.box(0, 0.978 + i * 0.038, 1.44 - i * 0.088, 1.48 - 0.028 * i, 0.024, 0.04, graphite)
+  trim.box(0, 0.193, 0, 1.73, 0.144, 4.33, rubber)
+  body.box(0, 0.486, -2.225, 1.76, 0.425, 0.127, 0xffffff)
+  trim.box(0, 0.32, -2.304, 1.01, 0.245, 0.03, rubber)
+  trim.box(0, 0.162, -2.177, 1.982, 0.083, 0.354, graphite)
+  body.box(0, 0.553, 2.187, 1.87, 0.509, 0.156, 0xffffff)
+  trim.box(0, 0.709, 2.27, 1.85, 0.128, 0.05, rubber)
+  for (const side of [-1, 1]) {
+    trim.box(side * 0.315, 0.441, 2.31, 0.013, 0.13, 0.012, 0x85969b)
+    trim.box(side * 0.603, 0.342, 2.277, 0.255, 0.04, 0.022, 0xffede1)
+    for (let j = 0; j < 4; j++)
+      trim.box(side * (0.363 + j * 0.046), 0.48, 2.305, 0.015, 0.14, 0.005, 0x09121a)
+    trim.box(side * 0.833, 0.183, 2.166, 0.176, 0.033, 0.27, 0x3b4349)
+  }
+  rear.box(0, 0.739, 2.305, 1.775, 0.027, 0.014, 0xff2e1d)
+  trim.box(0, 0.735, 2.318, 0.162, 0.103, 0.014, graphite)
+  trim.beam([-0.052, 0.732, 2.335], [0.052, 0.732, 2.335], 0.018, bright, 4)
+  trim.box(0, 0.444, 2.269, 1.156, 0.288, 0.052, graphite)
+  trim.box(0, 0.24, 2.202, 1.875, 0.198, 0.155, rubber)
+  for (let i = -3; i <= 3; i++) trim.box(i * 0.13, 0.17, 2.257, 0.032, 0.196, 0.242, 0x363e43)
+  for (let i of [-1, 1]) trim.box(i * 0.586, 0.971, 1.99, 0.083, 0.201, 0.201, rubber)
+  trim.box(0, 1.084, 2.048, 2.014, 0.049, 0.22, graphite)
+  for (let i of [-1, 1]) body.box(i * 1.01, 1.066, 2.06, 0.035, 0.134, 0.27, 0xffffff)
 }
